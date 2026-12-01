@@ -1,4 +1,4 @@
-# AgentMemry 🧠
+# AgentMemry
 
 **Local-first memory for AI agents. No cloud. No setup. Just SQLite.**
 
@@ -76,7 +76,7 @@ print(context)
 
 | Parameter | Default | Description |
 |---|---|---|
-| `agent_id` | `"default"` | Namespace — different agents sharing one DB stay isolated |
+| `agent_id` | `"default"` | Namespace; different agents sharing one DB stay isolated |
 | `db_path` | `"agentmemry.db"` | Path to the SQLite file (created automatically) |
 | `model` | `"all-MiniLM-L6-v2"` | sentence-transformers model for local embeddings |
 | `top_k` | `5` | Default results returned by `search()` |
@@ -104,7 +104,7 @@ for r in results:
     print(r["content"], r["score"])
 ```
 
-Set `diverse=True` to use **Maximal Marginal Relevance** (MMR) — returns a more varied set of results instead of near-duplicates.
+Set `diverse=True` to use **Maximal Marginal Relevance** (MMR), which returns a more varied set of results instead of near-duplicates.
 
 ---
 
@@ -144,13 +144,13 @@ from agentmemry import Memory
 
 mem = Memory(agent_id="coding_assistant")
 
-# Session 1 — onboarding
+# Session 1: onboarding
 mem.add("This project uses Python 3.11 and FastAPI")
 mem.add("Database is PostgreSQL with SQLAlchemy ORM")
 mem.add("We use Alembic for migrations, not raw SQL")
 mem.add("Tests are written with pytest, coverage must stay above 80%")
 
-# Session 2 — new conversation, agent remembers everything
+# Session 2: new conversation, agent remembers everything
 context = mem.get_context("How should I set up a new migration?")
 # → Relevant memory: We use Alembic for migrations, not raw SQL
 # → Relevant memory: Database is PostgreSQL with SQLAlchemy ORM
@@ -178,7 +178,7 @@ Each agent only sees its own memories.
 User input
     │
     ▼
-sentence-transformers (local, offline)
+sentence-transformers (runs locally)
     │  Converts text → float32 vector
     ▼
 SQLite (agentmemry.db)
@@ -190,7 +190,7 @@ Cosine similarity search (numpy)
 Top-K results → injected into LLM prompt
 ```
 
-No network calls. No external services. All computation happens in Python.
+No external services. The embedding model (about 80 MB) is downloaded from Hugging Face the first time you use it; after that, everything runs offline.
 
 ---
 
@@ -243,10 +243,10 @@ Pull requests are welcome. For major changes, open an issue first.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
 
 ---
 
 ## Author
 
-**Baavansh Reddy Gundlapalli** — [GitHub](https://github.com/BaavanshReddy)
+**Baavansh Reddy Gundlapalli**, [GitHub](https://github.com/BaavanshReddy)
