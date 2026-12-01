@@ -5,7 +5,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![PyPI version](https://img.shields.io/pypi/v/agentmemry.svg)](https://pypi.org/project/agentmemry/)
-[![Tests: pytest](https://img.shields.io/badge/tests-pytest-green.svg)](tests/)
 
 AgentMemry runs entirely on your machine: memories live in one SQLite file and embeddings come from a local sentence-transformers model. There is no server to run and no API key to set.
 
