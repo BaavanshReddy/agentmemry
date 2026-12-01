@@ -226,11 +226,9 @@ pytest tests/ -v
 ## Roadmap
 
 - [x] Publish to PyPI
-- [ ] Automatic memory deduplication
-- [ ] Time-decay scoring (older memories ranked lower)
-- [ ] Memory compression for long-running agents
-- [ ] LangChain / LlamaIndex integration
-- [ ] Benchmark results on LongMemEval
+- [ ] v0.2: CI, broader tests, memory metadata (timestamps, tags, importance), recency weighting and filters, deduplication, published benchmark numbers
+- [ ] v0.3: a local-first diary example app built on AgentMemry
+- [ ] v0.4: keep a repo's AGENTS.md or CLAUDE.md current from commits and notes; an MCP server for AgentMemry
 
 ---
 
