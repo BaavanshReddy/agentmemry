@@ -7,21 +7,21 @@
 [![PyPI version](https://img.shields.io/pypi/v/agentmemry.svg)](https://pypi.org/project/agentmemry/)
 [![Tests: pytest](https://img.shields.io/badge/tests-pytest-green.svg)](tests/)
 
-Most agent memory frameworks require Postgres, Neo4j, or a cloud vector database. **AgentMemry doesn't.** It runs entirely on your machine using SQLite and local embeddings — making it the fastest way to add persistent memory to any Python agent.
+AgentMemry runs entirely on your machine: memories live in one SQLite file and embeddings come from a local sentence-transformers model. There is no server to run and no API key to set.
 
 ---
 
-## Why AgentMemry?
+## When to use AgentMemry
 
-| Feature | AgentMemry | Mem0 | Zep | Letta |
-|---|---|---|---|---|
-| Local-first (no cloud DB) | ✅ | ❌ | ❌ | ❌ |
-| Zero setup | ✅ | ⚠️ | ❌ | ❌ |
-| No API key required | ✅ | ❌ | ❌ | ✅ |
-| Semantic search | ✅ | ✅ | ✅ | ✅ |
-| MMR diversity search | ✅ | ❌ | ❌ | ❌ |
-| Multi-agent isolation | ✅ | ✅ | ✅ | ✅ |
-| Exportable / portable | ✅ (single .db file) | ❌ | ❌ | ❌ |
+AgentMemry fits when you want memory in a Python agent with one `pip install`, one SQLite file you can copy or back up, and no LLM calls when you save a memory.
+
+Other projects do more and may suit you better:
+
+- [Mem0](https://github.com/mem0ai/mem0) uses an LLM to extract and update facts from conversations.
+- [Letta](https://github.com/letta-ai/letta) is a full runtime for stateful agents.
+- [Graphiti](https://github.com/getzep/graphiti) (from Zep) builds temporal knowledge graphs.
+
+AgentMemry is deliberately smaller than all three: it stores the text you give it, embeds it locally, and searches it.
 
 ---
 
