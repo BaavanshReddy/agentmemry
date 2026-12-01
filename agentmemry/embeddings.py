@@ -1,7 +1,7 @@
 """
-embeddings.py — Local embedding model wrapper.
-Uses sentence-transformers so everything runs offline, no API key required.
-Falls back to a lightweight model if the primary one isn't cached yet.
+embeddings.py: local embedding model wrapper.
+Uses sentence-transformers, so no API key is required. The model is
+downloaded once on first use and runs offline after that.
 """
 
 import numpy as np
