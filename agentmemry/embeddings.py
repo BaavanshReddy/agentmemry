@@ -4,10 +4,9 @@ Uses sentence-transformers so everything runs offline, no API key required.
 Falls back to a lightweight model if the primary one isn't cached yet.
 """
 
-import numpy as np
-import struct
 from typing import Union
 
+import numpy as np
 
 _model_cache: dict = {}
 

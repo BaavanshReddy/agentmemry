@@ -6,9 +6,10 @@ Run with:
 """
 
 import os
-import pytest
-from agentmemry import Memory
 
+import pytest
+
+from agentmemry import Memory
 
 TEST_DB = "test_agentmemry.db"
 

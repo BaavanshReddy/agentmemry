@@ -3,8 +3,8 @@ storage.py — SQLite-backed persistence layer for AgentMemry.
 All memories live in a single local .db file. No cloud. No setup.
 """
 
-import sqlite3
 import json
+import sqlite3
 import time
 import uuid
 from pathlib import Path
