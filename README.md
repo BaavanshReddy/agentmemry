@@ -1,27 +1,26 @@
-# AgentMemry 🧠
+# AgentMemry
 
 **Local-first memory for AI agents. No cloud. No setup. Just SQLite.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![PyPI version](https://img.shields.io/pypi/v/agentmemry.svg)](https://pypi.org/project/agentmemry/)
-[![Tests: pytest](https://img.shields.io/badge/tests-pytest-green.svg)](tests/)
 
-Most agent memory frameworks require Postgres, Neo4j, or a cloud vector database. **AgentMemry doesn't.** It runs entirely on your machine using SQLite and local embeddings — making it the fastest way to add persistent memory to any Python agent.
+AgentMemry runs entirely on your machine: memories live in one SQLite file and embeddings come from a local sentence-transformers model. There is no server to run and no API key to set.
 
 ---
 
-## Why AgentMemry?
+## When to use AgentMemry
 
-| Feature | AgentMemry | Mem0 | Zep | Letta |
-|---|---|---|---|---|
-| Local-first (no cloud DB) | ✅ | ❌ | ❌ | ❌ |
-| Zero setup | ✅ | ⚠️ | ❌ | ❌ |
-| No API key required | ✅ | ❌ | ❌ | ✅ |
-| Semantic search | ✅ | ✅ | ✅ | ✅ |
-| MMR diversity search | ✅ | ❌ | ❌ | ❌ |
-| Multi-agent isolation | ✅ | ✅ | ✅ | ✅ |
-| Exportable / portable | ✅ (single .db file) | ❌ | ❌ | ❌ |
+AgentMemry fits when you want memory in a Python agent with one `pip install`, one SQLite file you can copy or back up, and no LLM calls when you save a memory.
+
+Other projects do more and may suit you better:
+
+- [Mem0](https://github.com/mem0ai/mem0) uses an LLM to extract and update facts from conversations.
+- [Letta](https://github.com/letta-ai/letta) is a full runtime for stateful agents.
+- [Graphiti](https://github.com/getzep/graphiti) (from Zep) builds temporal knowledge graphs.
+
+AgentMemry is deliberately smaller than all three: it stores the text you give it, embeds it locally, and searches it.
 
 ---
 
@@ -76,7 +75,7 @@ print(context)
 
 | Parameter | Default | Description |
 |---|---|---|
-| `agent_id` | `"default"` | Namespace — different agents sharing one DB stay isolated |
+| `agent_id` | `"default"` | Namespace; different agents sharing one DB stay isolated |
 | `db_path` | `"agentmemry.db"` | Path to the SQLite file (created automatically) |
 | `model` | `"all-MiniLM-L6-v2"` | sentence-transformers model for local embeddings |
 | `top_k` | `5` | Default results returned by `search()` |
@@ -104,7 +103,7 @@ for r in results:
     print(r["content"], r["score"])
 ```
 
-Set `diverse=True` to use **Maximal Marginal Relevance** (MMR) — returns a more varied set of results instead of near-duplicates.
+Set `diverse=True` to use **Maximal Marginal Relevance** (MMR), which returns a more varied set of results instead of near-duplicates.
 
 ---
 
@@ -144,13 +143,13 @@ from agentmemry import Memory
 
 mem = Memory(agent_id="coding_assistant")
 
-# Session 1 — onboarding
+# Session 1: onboarding
 mem.add("This project uses Python 3.11 and FastAPI")
 mem.add("Database is PostgreSQL with SQLAlchemy ORM")
 mem.add("We use Alembic for migrations, not raw SQL")
 mem.add("Tests are written with pytest, coverage must stay above 80%")
 
-# Session 2 — new conversation, agent remembers everything
+# Session 2: new conversation, agent remembers everything
 context = mem.get_context("How should I set up a new migration?")
 # → Relevant memory: We use Alembic for migrations, not raw SQL
 # → Relevant memory: Database is PostgreSQL with SQLAlchemy ORM
@@ -178,7 +177,7 @@ Each agent only sees its own memories.
 User input
     │
     ▼
-sentence-transformers (local, offline)
+sentence-transformers (runs locally)
     │  Converts text → float32 vector
     ▼
 SQLite (agentmemry.db)
@@ -190,7 +189,7 @@ Cosine similarity search (numpy)
 Top-K results → injected into LLM prompt
 ```
 
-No network calls. No external services. All computation happens in Python.
+No external services. The embedding model (about 80 MB) is downloaded from Hugging Face the first time you use it; after that, everything runs offline.
 
 ---
 
@@ -227,11 +226,9 @@ pytest tests/ -v
 ## Roadmap
 
 - [x] Publish to PyPI
-- [ ] Automatic memory deduplication
-- [ ] Time-decay scoring (older memories ranked lower)
-- [ ] Memory compression for long-running agents
-- [ ] LangChain / LlamaIndex integration
-- [ ] Benchmark results on LongMemEval
+- [ ] v0.2: CI, broader tests, memory metadata (timestamps, tags, importance), recency weighting and filters, deduplication, published benchmark numbers
+- [ ] v0.3: a local-first diary example app built on AgentMemry
+- [ ] v0.4: keep a repo's AGENTS.md or CLAUDE.md current from commits and notes; an MCP server for AgentMemry
 
 ---
 
@@ -243,10 +240,10 @@ Pull requests are welcome. For major changes, open an issue first.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
 
 ---
 
 ## Author
 
-**Baavansh Reddy Gundlapalli** — [GitHub](https://github.com/BaavanshReddy)
+**Baavansh Reddy Gundlapalli**, [GitHub](https://github.com/BaavanshReddy)
