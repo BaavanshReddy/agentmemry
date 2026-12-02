@@ -3,7 +3,7 @@
 **Local-first memory for AI agents. No cloud. No setup. Just SQLite.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyPI version](https://img.shields.io/pypi/v/agentmemry.svg)](https://pypi.org/project/agentmemry/)
 [![Tests: pytest](https://img.shields.io/badge/tests-pytest-green.svg)](tests/)
 
@@ -218,7 +218,7 @@ pytest tests/ -v
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.10+
 - sentence-transformers
 - numpy
 
