@@ -8,7 +8,7 @@ expected order of results is known exactly.
 import numpy as np
 
 from agentmemry.embeddings import to_bytes
-from agentmemry.retrieval import search
+from agentmemry.retrieval import mmr_search, search
 
 
 def unit(*values):
@@ -65,4 +65,52 @@ class TestSearchRanking:
         memories = [make_memory("a", unit(1, 0, 0))]
         search(QUERY, memories, top_k=1)
         assert "score" not in memories[0]
+
+
+class TestMMR:
+    def test_pure_relevance_matches_plain_search(self):
+        memories = [make_memory(str(i), unit(1, i, i % 3)) for i in range(8)]
+        mmr_ids = [r["id"] for r in mmr_search(QUERY, memories, top_k=5, lambda_param=1.0)]
+        plain_ids = [r["id"] for r in search(QUERY, memories, top_k=5)]
+        assert mmr_ids == plain_ids
+
+    def test_prefers_diverse_result_over_near_duplicate(self):
+        # "best" and "duplicate" point almost the same way. "different" is less
+        # relevant but adds new information, so with diversity weighted in, MMR
+        # should pick it second while plain search picks the duplicate.
+        memories = [
+            make_memory("best", unit(1, 0.05, 0)),
+            make_memory("duplicate", unit(1, 0.06, 0)),
+            make_memory("different", unit(1, 0, 0.9)),
+        ]
+        plain_ids = [r["id"] for r in search(QUERY, memories, top_k=2)]
+        mmr_ids = [r["id"] for r in mmr_search(QUERY, memories, top_k=2, lambda_param=0.3)]
+        assert plain_ids == ["best", "duplicate"]
+        assert mmr_ids == ["best", "different"]
+
+    def test_first_pick_is_most_relevant(self):
+        memories = [
+            make_memory("weak", unit(0.2, 1, 0)),
+            make_memory("strong", unit(1, 0, 0)),
+        ]
+        assert mmr_search(QUERY, memories, top_k=1)[0]["id"] == "strong"
+
+    def test_reported_score_is_relevance_not_mmr_value(self):
+        vectors = {"best": unit(1, 0.05, 0), "different": unit(1, 0, 0.9)}
+        memories = [make_memory(name, vec) for name, vec in vectors.items()]
+        for result in mmr_search(QUERY, memories, top_k=2):
+            expected = float(np.dot(QUERY, vectors[result["id"]]))
+            assert result["score"] == round(expected, 4)
+
+    def test_top_k_larger_than_pool_returns_everything(self):
+        memories = [make_memory(str(i), unit(1, i, 0)) for i in range(3)]
+        assert len(mmr_search(QUERY, memories, top_k=10)) == 3
+
+    def test_no_memory_is_returned_twice(self):
+        memories = [make_memory(str(i), unit(1, i, i)) for i in range(6)]
+        ids = [r["id"] for r in mmr_search(QUERY, memories, top_k=6)]
+        assert len(ids) == len(set(ids))
+
+    def test_empty_input_returns_empty_list(self):
+        assert mmr_search(QUERY, [], top_k=5) == []
 
