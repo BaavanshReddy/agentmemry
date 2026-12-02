@@ -15,11 +15,10 @@ Quick start:
 
 from __future__ import annotations
 
-import time
 from typing import Optional
 
 from .storage import MemoryStorage
-from .embeddings import embed, to_bytes, from_bytes
+from .embeddings import embed, to_bytes
 from .retrieval import search, mmr_search
 
 

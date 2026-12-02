@@ -4,7 +4,6 @@ Pure numpy, no external vector DB needed.
 """
 
 import numpy as np
-from typing import Optional
 from .embeddings import from_bytes, cosine_similarity
 
 

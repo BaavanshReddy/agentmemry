@@ -5,7 +5,6 @@ Falls back to a lightweight model if the primary one isn't cached yet.
 """
 
 import numpy as np
-import struct
 from typing import Union
 
 
