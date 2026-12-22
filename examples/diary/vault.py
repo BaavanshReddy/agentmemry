@@ -34,7 +34,7 @@ SCRYPT_N = 2**17  # about 128 MB of memory and a fraction of a second per guess
 CHECK = b"agentmemry-diary-vault"
 
 
-class WrongPassphrase(Exception):
+class WrongPassphrase(ValueError):
     """The passphrase does not open this vault."""
 
 
