@@ -8,7 +8,15 @@ import argparse
 import sys
 from pathlib import Path
 
-from .context import NOTE_TAG, ContextError, find_repo, pick_file, recent_commits, render, update_file
+from .context import (
+    NOTE_TAG,
+    ContextError,
+    find_repo,
+    pick_file,
+    recent_commits,
+    render,
+    update_file,
+)
 from .memory import Memory
 
 AGENT_ID = "project"
