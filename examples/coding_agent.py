@@ -1,8 +1,8 @@
 """
-coding_agent.py — AgentMemry used in a coding agent context.
+coding_agent.py: AgentMemry used in a coding agent context.
 
 Simulates a coding assistant that remembers project decisions, preferences,
-and context across multiple sessions — without any cloud setup.
+and context across multiple sessions, without any cloud setup.
 
 Run with:
     python examples/coding_agent.py

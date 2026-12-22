@@ -1,5 +1,5 @@
 """
-memory.py — The main AgentMemry interface.
+memory.py: The main AgentMemry interface.
 This is the only class most users will ever need to touch.
 
 Quick start:
