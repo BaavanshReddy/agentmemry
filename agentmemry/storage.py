@@ -15,8 +15,19 @@ class MemoryStorage:
     """
     Handles all SQLite read/write operations.
     Schema:
-        memories(id, content, metadata, embedding_blob, created_at, updated_at, agent_id)
+        memories(id, agent_id, content, metadata, embedding, created_at,
+                 updated_at, tags, source, importance)
+
+    Databases written by 0.1.x lack the last three columns. They are added in
+    place, with default values, the first time the file is opened.
     """
+
+    # Columns added after 0.1.x. Each needs a default so old rows stay valid.
+    _ADDED_COLUMNS = {
+        "tags": "TEXT NOT NULL DEFAULT '[]'",
+        "source": "TEXT",
+        "importance": "REAL NOT NULL DEFAULT 0.5",
+    }
 
     def __init__(self, db_path: str = "agentmemry.db"):
         self.db_path = Path(db_path)
@@ -39,7 +50,14 @@ class MemoryStorage:
         self._conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_agent ON memories(agent_id)"
         )
+        self._add_missing_columns()
         self._conn.commit()
+
+    def _add_missing_columns(self):
+        existing = {r["name"] for r in self._conn.execute("PRAGMA table_info(memories)")}
+        for name, definition in self._ADDED_COLUMNS.items():
+            if name not in existing:
+                self._conn.execute(f"ALTER TABLE memories ADD COLUMN {name} {definition}")
 
     # ------------------------------------------------------------------
     # Write
@@ -115,6 +133,7 @@ class MemoryStorage:
     def _row_to_dict(self, row: sqlite3.Row) -> dict:
         d = dict(row)
         d["metadata"] = json.loads(d["metadata"])
+        d["tags"] = json.loads(d["tags"])
         return d
 
     def close(self):
