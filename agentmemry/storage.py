@@ -104,20 +104,54 @@ class MemoryStorage:
         self._conn.commit()
         return memory_id
 
-    def update(self, memory_id: str, content: str, embedding: bytes, metadata: Optional[dict] = None):
-        now = time.time()
-        self._conn.execute(
+    def update(
+        self,
+        memory_id: str,
+        agent_id: str,
+        content: str,
+        embedding: bytes,
+        metadata: Optional[dict] = None,
+        tags: Optional[list[str]] = None,
+        source: Optional[str] = None,
+        importance: Optional[float] = None,
+    ) -> bool:
+        """Update one memory. For tags, source and importance, None means keep."""
+        cursor = self._conn.execute(
             """
-            UPDATE memories SET content=?, embedding=?, metadata=?, updated_at=?
-            WHERE id=?
+            UPDATE memories
+            SET content=?, embedding=?, metadata=?, updated_at=?,
+                tags=COALESCE(?, tags),
+                source=COALESCE(?, source),
+                importance=COALESCE(?, importance)
+            WHERE id=? AND agent_id=?
             """,
-            (content, embedding, json.dumps(metadata or {}), now, memory_id),
+            (
+                content,
+                embedding,
+                json.dumps(metadata or {}),
+                time.time(),
+                None if tags is None else json.dumps(tags),
+                source,
+                importance,
+                memory_id,
+                agent_id,
+            ),
         )
         self._conn.commit()
+        return cursor.rowcount > 0
 
-    def delete(self, memory_id: str):
-        self._conn.execute("DELETE FROM memories WHERE id=?", (memory_id,))
-        self._conn.commit()
+    def delete(self, memory_id: str, agent_id: str) -> bool:
+        return self.delete_many([memory_id], agent_id) > 0
+
+    def delete_many(self, memory_ids: list[str], agent_id: str) -> int:
+        """Delete several memories in one transaction. Returns how many existed."""
+        with self._conn:
+            return sum(
+                self._conn.execute(
+                    "DELETE FROM memories WHERE id=? AND agent_id=?", (memory_id, agent_id)
+                ).rowcount
+                for memory_id in memory_ids
+            )
 
     def clear(self, agent_id: str = "default"):
         self._conn.execute("DELETE FROM memories WHERE agent_id=?", (agent_id,))
@@ -161,9 +195,9 @@ class MemoryStorage:
         ).fetchall()
         return [self._row_to_dict(r) for r in rows]
 
-    def get_by_id(self, memory_id: str) -> Optional[dict]:
+    def get_by_id(self, memory_id: str, agent_id: str) -> Optional[dict]:
         row = self._conn.execute(
-            "SELECT * FROM memories WHERE id=?", (memory_id,)
+            "SELECT * FROM memories WHERE id=? AND agent_id=?", (memory_id, agent_id)
         ).fetchone()
         return self._row_to_dict(row) if row else None
 

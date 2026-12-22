@@ -191,7 +191,16 @@ class Memory:
         lines = [f"{prefix}{r['content']}" for r in results]
         return separator.join(lines)
 
-    def update(self, memory_id: str, content: str, metadata: Optional[dict] = None):
+    def update(
+        self,
+        memory_id: str,
+        content: str,
+        metadata: Optional[dict] = None,
+        *,
+        tags: Union[str, Iterable[str], None] = None,
+        source: Optional[str] = None,
+        importance: Optional[float] = None,
+    ) -> bool:
         """
         Overwrite an existing memory's content and re-embed it.
 
@@ -199,14 +208,33 @@ class Memory:
             memory_id: The ID returned by add().
             content:   New text content.
             metadata:  New metadata dict (replaces old one entirely).
-        """
-        vector = embed(content, self.model)
-        blob = to_bytes(vector)
-        self._storage.update(memory_id, content, blob, metadata)
+            tags:      New tags. Leave out to keep the current ones, or pass
+                       [] to remove them all.
+            source:    New source. Leave out to keep the current one.
+            importance: New importance. Leave out to keep the current one.
 
-    def delete(self, memory_id: str):
-        """Remove a specific memory by ID."""
-        self._storage.delete(memory_id)
+        Returns:
+            True if the memory existed for this agent and was updated.
+        """
+        if tags is not None:
+            tags = normalize_tags(tags)
+        if importance is not None:
+            importance = check_importance(importance)
+        vector = embed(content, self.model)
+        return self._storage.update(
+            memory_id,
+            self.agent_id,
+            content,
+            to_bytes(vector),
+            metadata,
+            tags=tags,
+            source=source,
+            importance=importance,
+        )
+
+    def delete(self, memory_id: str) -> bool:
+        """Remove one of this agent's memories. Returns True if it existed."""
+        return self._storage.delete(memory_id, self.agent_id)
 
     def clear(self):
         """Delete all memories for this agent."""
@@ -237,8 +265,8 @@ class Memory:
         )
 
     def get_by_id(self, memory_id: str) -> Optional[dict]:
-        """Fetch a single memory by its ID."""
-        return self._storage.get_by_id(memory_id)
+        """Fetch one of this agent's memories by its ID, or None."""
+        return self._storage.get_by_id(memory_id, self.agent_id)
 
     # ------------------------------------------------------------------
     # Stats / introspection
