@@ -53,3 +53,43 @@ class TestIdsAreScopedToTheAgent:
         assert other.update(mid, "changed") is False
         assert other.delete(mid) is False
         assert mem.get_by_id(mid)["content"] == "private"
+
+
+class TestForget:
+    @pytest.fixture(autouse=True)
+    def notes(self, mem):
+        mem.add("one", tags=["work"], source="slack", importance=0.9, created_at=100)
+        mem.add("two", tags=["work"], importance=0.2, created_at=200)
+        mem.add("three", tags=["home"], importance=0.2, created_at=300)
+
+    @pytest.mark.parametrize(
+        "filters, left",
+        [
+            ({"tags": "work"}, {"three"}),
+            ({"source": "slack"}, {"two", "three"}),
+            ({"until": 200}, {"two", "three"}),
+            ({"since": 200}, {"one"}),
+            ({"max_importance": 0.2}, {"one"}),
+            ({"tags": "work", "max_importance": 0.5}, {"one", "three"}),
+        ],
+    )
+    def test_deletes_only_matches(self, mem, filters, left):
+        forgotten = mem.forget(**filters)
+        assert {m["content"] for m in mem.get_all()} == left
+        assert {m["content"] for m in forgotten} == {"one", "two", "three"} - left
+
+    @pytest.mark.parametrize("filters", [{}, {"tags": []}, {"match_all_tags": True}])
+    def test_refuses_to_run_without_a_filter(self, mem, filters):
+        with pytest.raises(ValueError):
+            mem.forget(**filters)
+        assert len(mem.get_all()) == 3
+
+    def test_dry_run_deletes_nothing(self, mem):
+        assert len(mem.forget(tags="work", dry_run=True)) == 2
+        assert len(mem.get_all()) == 3
+
+    def test_other_agents_are_untouched(self, mem, path):
+        other = Memory(agent_id="other", db_path=path)
+        other.add("theirs", tags=["work"])
+        mem.forget(tags="work")
+        assert len(other.get_all()) == 1

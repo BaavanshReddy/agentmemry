@@ -236,6 +236,43 @@ class Memory:
         """Remove one of this agent's memories. Returns True if it existed."""
         return self._storage.delete(memory_id, self.agent_id)
 
+    def forget(
+        self,
+        *,
+        tags: Union[str, Iterable[str], None] = None,
+        match_all_tags: bool = False,
+        source: Optional[str] = None,
+        since: Optional[TimeLike] = None,
+        until: Optional[TimeLike] = None,
+        max_importance: Optional[float] = None,
+        dry_run: bool = False,
+    ) -> list[dict]:
+        """
+        Delete every memory that matches all the given filters.
+
+        Args:
+            tags, match_all_tags, source, since, until: As in search().
+            max_importance: Only memories at most this important.
+            dry_run:   Return the matches without deleting them.
+
+        Returns:
+            The memories that were deleted (or would be, with dry_run).
+
+        Raises:
+            ValueError: If no filter is given. Use clear() to delete everything.
+        """
+        tags = normalize_tags(tags)
+        if not tags and all(v is None for v in (source, since, until, max_importance)):
+            raise ValueError("forget() needs at least one filter; use clear() to delete everything")
+        matches = self.get_all(
+            tags=tags, match_all_tags=match_all_tags, source=source, since=since, until=until
+        )
+        if max_importance is not None:
+            matches = [m for m in matches if m["importance"] <= max_importance]
+        if not dry_run:
+            self._storage.delete_many([m["id"] for m in matches], self.agent_id)
+        return matches
+
     def clear(self):
         """Delete all memories for this agent."""
         self._storage.clear(self.agent_id)
