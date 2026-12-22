@@ -168,17 +168,37 @@ class MemoryStorage:
     # Read
     # ------------------------------------------------------------------
 
-    def get_all(
-        self,
-        agent_id: str = "default",
+    def get_all(self, agent_id: str = "default", **filters) -> list[dict]:
+        """Return an agent's memories, newest first. See _where() for filters."""
+        where, params = self._where(agent_id, **filters)
+        rows = self._conn.execute(
+            f"SELECT * FROM memories WHERE {where} ORDER BY created_at DESC", params
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    def get_for_ranking(self, agent_id: str = "default", **filters) -> list[dict]:
+        """
+        Like get_all(), but only the fields that ranking needs. Skipping the
+        text and JSON columns makes search much faster on large stores.
+        """
+        where, params = self._where(agent_id, **filters)
+        rows = self._conn.execute(
+            f"SELECT id, embedding, created_at FROM memories WHERE {where} ORDER BY created_at DESC",
+            params,
+        )
+        return [{"id": r[0], "embedding": r[1], "created_at": r[2]} for r in rows]
+
+    @staticmethod
+    def _where(
+        agent_id: str,
         tags: Optional[list[str]] = None,
         match_all_tags: bool = False,
         source: Optional[str] = None,
         since: Optional[float] = None,
         until: Optional[float] = None,
         min_importance: Optional[float] = None,
-    ) -> list[dict]:
-        """Return an agent's memories, newest first. Filters combine with AND."""
+    ) -> tuple[str, list]:
+        """Build a WHERE clause and its parameters. Filters combine with AND."""
         where = ["agent_id = ?"]
         params: list = [agent_id]
         if tags:
@@ -196,11 +216,7 @@ class MemoryStorage:
             if value is not None:
                 where.append(clause)
                 params.append(value)
-        rows = self._conn.execute(
-            f"SELECT * FROM memories WHERE {' AND '.join(where)} ORDER BY created_at DESC",
-            params,
-        ).fetchall()
-        return [self._row_to_dict(r) for r in rows]
+        return " AND ".join(where), params
 
     def get_by_id(self, memory_id: str, agent_id: str) -> Optional[dict]:
         row = self._conn.execute(
