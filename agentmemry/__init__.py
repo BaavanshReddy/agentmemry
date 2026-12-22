@@ -1,5 +1,5 @@
 """
-AgentMemry — Local-first memory for AI agents.
+AgentMemry: Local-first memory for AI agents.
 Zero cloud dependencies. SQLite + local embeddings.
 
 Usage:

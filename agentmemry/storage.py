@@ -1,5 +1,5 @@
 """
-storage.py — SQLite-backed persistence layer for AgentMemry.
+storage.py: SQLite-backed persistence layer for AgentMemry.
 All memories live in a single local .db file. No cloud. No setup.
 """
 

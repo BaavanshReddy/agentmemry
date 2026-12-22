@@ -1,5 +1,5 @@
 """
-retrieval.py — Semantic search over stored memories.
+retrieval.py: Semantic search over stored memories.
 Pure numpy, no external vector DB needed.
 """
 
@@ -102,7 +102,7 @@ def mmr_search(
     now: Optional[float] = None,
 ) -> list[dict]:
     """
-    Maximal Marginal Relevance — balances relevance with diversity.
+    Maximal Marginal Relevance: balances relevance with diversity.
     Useful when you want a varied context window rather than near-duplicates.
 
     lambda_param=1.0  → pure relevance (same as search())
