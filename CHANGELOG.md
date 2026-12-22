@@ -34,6 +34,8 @@ All notable changes to AgentMemry are listed here. The format follows
   `agentmemry[diary]`.
 - MCP server, `agentmemry-mcp`, behind the optional extra `agentmemry[mcp]`. See
   [docs/mcp.md](docs/mcp.md).
+- `agentmemry` command that saves project notes and keeps a section of
+  `AGENTS.md` or `CLAUDE.md` current. See [docs/context.md](docs/context.md).
 
 ### Fixed
 
