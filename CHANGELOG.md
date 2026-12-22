@@ -10,6 +10,8 @@ All notable changes to AgentMemry are listed here. The format follows
 
 - **Breaking:** AgentMemry now requires Python 3.10 or newer. Python 3.9
   reached end of life in October 2025. If you need 3.9, pin `agentmemry==0.1.1`.
+- `search()` is faster on large stores: it scores all memories in one matrix
+  operation and loads full rows only for the results.
 
 ### Added
 
@@ -26,6 +28,10 @@ All notable changes to AgentMemry are listed here. The format follows
 - `forget()` deletes memories by filter; `find_duplicates()` and
   `deduplicate()` handle near-identical ones. `update()` can change `tags`,
   `source` and `importance`. See [docs/lifecycle.md](docs/lifecycle.md).
+- Benchmark scripts for latency and recall in `benchmarks/`.
+- Example app: a local diary with an encrypted vault, in
+  [examples/diary](examples/diary/README.md). It needs the new optional extra
+  `agentmemry[diary]`.
 
 ### Fixed
 
