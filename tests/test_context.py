@@ -4,6 +4,7 @@ import subprocess
 
 import pytest
 
+from agentmemry.cli import main
 from agentmemry.context import (
     END,
     START,
@@ -110,3 +111,53 @@ class TestGit:
         assert pick_file(tmp_path).name == "AGENTS.md"
         (tmp_path / "CLAUDE.md").touch()
         assert pick_file(tmp_path).name == "CLAUDE.md"
+
+
+class TestCommand:
+    @pytest.fixture
+    def agentmemry(self, repo, fake_embed, monkeypatch, capsys):
+        folder, commit = repo
+        commit("a.txt", "add parser")
+        monkeypatch.chdir(folder)
+
+        def run(*args):
+            code = main(list(args))
+            output = capsys.readouterr()
+            return code, output.out + output.err
+
+        return run
+
+    def test_note_to_context_file(self, agentmemry, repo):
+        assert agentmemry("note", "We use Alembic", "--importance", "0.9")[0] == 0
+        assert agentmemry("context") == (0, "Updated AGENTS.md.\n")
+        text = (repo[0] / "AGENTS.md").read_text()
+        assert "- We use Alembic" in text and "add parser" in text
+        assert agentmemry("context", "--check")[0] == 0
+
+    def test_committing_the_update_does_not_make_it_stale(self, agentmemry, repo):
+        agentmemry("context")
+        repo[1]("b.txt", "real work")
+        assert agentmemry("context", "--check")[0] == 1
+        agentmemry("context")
+        subprocess.run(["git", "add", "AGENTS.md"], cwd=repo[0], check=True)
+        identity = ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, "commit", "-qm", "context"], cwd=repo[0], check=True)
+        assert agentmemry("context", "--check")[0] == 0
+
+    def test_notes_database_is_ignored_by_git(self, agentmemry, repo):
+        agentmemry("note", "x")
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=repo[0], capture_output=True, text=True)
+        assert status.stdout == ""
+
+    def test_forget(self, agentmemry):
+        note_id = agentmemry("note", "temporary")[1].split()[1].rstrip(".")
+        assert note_id in agentmemry("notes")[1]
+        assert agentmemry("forget", note_id)[0] == 0
+        assert agentmemry("notes")[1] == ""
+        assert agentmemry("forget", note_id)[0] == 1
+
+    def test_file_outside_the_repo_is_refused(self, agentmemry, tmp_path_factory):
+        outside = tmp_path_factory.mktemp("other") / "AGENTS.md"
+        code, output = agentmemry("context", "--file", str(outside))
+        assert code == 1 and "outside" in output
+        assert not outside.exists()
