@@ -6,6 +6,7 @@ expected order of results is known exactly.
 """
 
 import numpy as np
+import pytest
 
 from agentmemry.embeddings import to_bytes
 from agentmemry.retrieval import mmr_search, search
@@ -114,3 +115,33 @@ class TestMMR:
     def test_empty_input_returns_empty_list(self):
         assert mmr_search(QUERY, [], top_k=5) == []
 
+
+class TestMatrixScoring:
+    """The matrix version must agree with a plain one-by-one calculation."""
+
+    def setup_method(self):
+        rng = np.random.default_rng(1)
+        self.query = unit(*rng.standard_normal(16))
+        self.vectors = [unit(*rng.standard_normal(16)) for _ in range(60)]
+        self.memories = [make_memory(i, v) for i, v in enumerate(self.vectors)]
+
+    def test_search_matches_simple_ranking(self):
+        expected = sorted(range(60), key=lambda i: -float(np.dot(self.query, self.vectors[i])))
+        got = search(self.query, self.memories, top_k=60, threshold=-1.0)
+        assert [r["id"] for r in got] == expected
+
+    def test_mmr_matches_simple_implementation(self):
+        left, picked = list(range(60)), []
+        while len(picked) < 10:
+            def value(i):
+                overlap = max((float(self.vectors[i] @ self.vectors[j]) for j in picked), default=0.0)
+                return 0.5 * float(self.query @ self.vectors[i]) - 0.5 * overlap
+            best = max(left, key=value)
+            left.remove(best)
+            picked.append(best)
+        assert [r["id"] for r in mmr_search(self.query, self.memories, top_k=10)] == picked
+
+    def test_embeddings_from_another_model_give_a_clear_error(self):
+        memories = [make_memory("a", unit(1, 0, 0)), make_memory("b", unit(1, 0))]
+        with pytest.raises(ValueError, match="different model"):
+            search(QUERY, memories)
