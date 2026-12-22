@@ -15,6 +15,9 @@ All notable changes to AgentMemry are listed here. The format follows
 
 - Continuous integration on GitHub Actions: ruff lint plus the test suite on
   Python 3.10 to 3.13.
+- `Memory.add()` accepts `tags`, `source`, `importance` and `created_at`.
+  Databases from 0.1.x gain the new columns when first opened. See
+  [docs/metadata.md](docs/metadata.md).
 
 ## [0.1.1] - 2026-09-23
 
