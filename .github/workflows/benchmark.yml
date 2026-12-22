@@ -1,0 +1,27 @@
+name: Benchmark
+
+# Runs only by hand or when the benchmark scripts change; it takes a while.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "benchmarks/*.py"
+      - ".github/workflows/benchmark.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e .
+      - run: python benchmarks/latency.py
+      - run: python benchmarks/recall.py --misses
