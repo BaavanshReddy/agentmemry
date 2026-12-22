@@ -125,3 +125,60 @@ class TestSharing:
         with pytest.raises(FileExistsError):
             diary.export_shareable(target)
         assert target.read_text() == "keep me"
+
+
+class TestCommands:
+    @pytest.fixture
+    def diary_command(self, folder, monkeypatch, capsys):
+        import io
+
+        from diary import cli
+
+        # Port 1 refuses connections, so this also covers "Ollama is not running".
+        monkeypatch.setattr(cli, "LocalModel", lambda model: cli_model("http://127.0.0.1:1"))
+        monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "pw")
+
+        def run(*args, typed=""):
+            monkeypatch.setattr("sys.stdin", io.StringIO(typed))
+            code = cli.main(["--folder", str(folder), *args])
+            output = capsys.readouterr()
+            return code, output.out + output.err
+
+        return run
+
+    def test_write_list_and_ask_without_ollama(self, diary_command):
+        assert diary_command("write", "planted tomatoes", "--tag", "garden")[0] == 0
+        assert "#garden" in diary_command("list")[1]
+        code, output = diary_command("ask", "tomatoes")
+        assert code == 0
+        assert "could not reach Ollama" in output and "planted tomatoes" in output
+
+    def test_private_entry_round_trip(self, diary_command):
+        assert diary_command("write", "--private", typed="a secret\n")[0] == 0
+        assert "secret" not in diary_command("list")[1]
+        assert "a secret" in diary_command("list", "--vault")[1]
+
+    def test_private_text_on_the_command_line_is_refused(self, diary_command, folder):
+        code, output = diary_command("write", "--private", "a secret")
+        assert code == 1 and "shell history" in output
+        assert "a secret" not in diary_command("list", "--vault")[1]
+
+    def test_wrong_passphrase_message(self, diary_command, monkeypatch):
+        from diary import cli
+
+        diary_command("write", "--private", typed="a secret")
+        monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "other")
+        code, output = diary_command("list", "--vault")
+        assert code == 1 and "does not open" in output
+
+    def test_export_twice(self, diary_command, tmp_path):
+        diary_command("write", "hello", "--shareable")
+        target = str(tmp_path / "out.json")
+        assert "Saved 1" in diary_command("export", target)[1]
+        assert "already exists" in diary_command("export", target)[1]
+
+
+def cli_model(url):
+    from diary.llm import LocalModel
+
+    return LocalModel("m", url)
