@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work the way the docs say it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Smallest code that shows the problem
+      description: Please leave out private memories and other personal data.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Full error message, if there is one
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: AgentMemry, Python and operating system
+      placeholder: agentmemry 0.1.1, Python 3.12, macOS 15
+    validations:
+      required: true
