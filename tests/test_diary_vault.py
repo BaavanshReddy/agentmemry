@@ -1,6 +1,7 @@
 """Tests for the encrypted vault in the diary example."""
 
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -57,6 +58,13 @@ def test_search_and_date_filter(path):
     vault.add("planted tomatoes", created_at=200)
     assert vault.search("landlord argued")[0]["created_at"] == 100
     assert [e["content"] for e in vault.get_all(since=100, until=200)] == ["argued with the landlord"]
+
+
+def test_accepts_datetimes_like_memory_does(path):
+    vault = Vault(path, "x")
+    vault.add("note", created_at=datetime(2026, 11, 9))
+    assert len(vault.get_all(since=datetime(2026, 11, 9), until=datetime(2026, 11, 10))) == 1
+    assert vault.get_all(since=datetime(2026, 11, 10)) == []
 
 
 def test_delete(path):
