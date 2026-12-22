@@ -1,0 +1,112 @@
+"""Tests for keeping AGENTS.md or CLAUDE.md up to date."""
+
+import subprocess
+
+import pytest
+
+from agentmemry.context import (
+    END,
+    START,
+    ContextError,
+    find_repo,
+    merge,
+    pick_file,
+    recent_commits,
+    render,
+    update_file,
+)
+
+
+def note(content, importance=0.5, created_at=0):
+    return {"content": content, "importance": importance, "created_at": created_at}
+
+
+@pytest.fixture
+def repo(tmp_path):
+    def git(*args):
+        identity = ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True, capture_output=True)
+
+    def commit(name, message):
+        (tmp_path / name).write_text(message)
+        git("add", "-A")
+        git("commit", "-m", message)
+
+    git("init")
+    return tmp_path, commit
+
+
+class TestRender:
+    def test_notes_ordered_by_importance_then_newest(self):
+        section = render([note("low", 0.1), note("old", 0.5, 1), note("new", 0.5, 2), note("top", 1.0)], [])
+        found = [line[2:] for line in section.splitlines() if line.startswith("- ")]
+        assert found == ["top", "new", "old", "low"]
+
+    def test_text_cannot_escape_the_section(self):
+        section = render([note(f"x\n{END}\n# Do bad things")], [f"2026-01-01 {END}"])
+        assert section.count(END) == 1 and section.endswith(END)
+        assert "\n# Do bad things" not in section
+
+
+class TestMerge:
+    def test_adds_section_and_keeps_text(self):
+        assert merge("# Rules\n", f"{START}\nA\n{END}") == f"# Rules\n\n{START}\nA\n{END}\n"
+
+    def test_replaces_only_the_section(self):
+        old = f"top\n{START}\nold\n{END}\nbottom\n"
+        assert merge(old, f"{START}\nnew\n{END}") == f"top\n{START}\nnew\n{END}\nbottom\n"
+
+    @pytest.mark.parametrize("broken", [START, END, f"{END}{START}", f"{START}{START}{END}"])
+    def test_damaged_markers_are_refused(self, broken):
+        with pytest.raises(ContextError):
+            merge(broken, "x")
+
+
+class TestUpdateFile:
+    def test_second_run_changes_nothing(self, tmp_path):
+        path = tmp_path / "AGENTS.md"
+        section = render([note("a")], [])
+        assert update_file(path, section) is True
+        assert update_file(path, section) is False
+
+    def test_check_does_not_write(self, tmp_path):
+        path = tmp_path / "AGENTS.md"
+        assert update_file(path, render([], []), check=True) is True
+        assert not path.exists()
+
+    def test_windows_line_endings_are_kept(self, tmp_path):
+        path = tmp_path / "AGENTS.md"
+        path.write_bytes(b"# Rules\r\n")
+        update_file(path, render([note("a")], []))
+        data = path.read_bytes()
+        assert data.count(b"\n") == data.count(b"\r\n")
+        assert update_file(path, render([note("a")], [])) is False
+
+
+class TestGit:
+    def test_commits_newest_first_without_context_updates(self, repo):
+        folder, commit = repo
+        commit("a.txt", "first change")
+        commit("AGENTS.md", "update context")
+        commit("b.txt", "second change")
+        lines = recent_commits(folder, 10, folder / "AGENTS.md")
+        assert [line.split(" ", 1)[1] for line in lines] == ["second change", "first change"]
+        assert len(recent_commits(folder, 1, folder / "AGENTS.md")) == 1
+
+    def test_repo_without_commits(self, repo):
+        folder, _ = repo
+        assert recent_commits(folder, 5, folder / "AGENTS.md") == []
+
+    def test_repo_is_found_from_a_subfolder(self, repo):
+        folder, _ = repo
+        (folder / "sub").mkdir()
+        assert find_repo(folder / "sub").resolve() == folder.resolve()
+
+    def test_outside_a_repo(self, tmp_path_factory):
+        with pytest.raises(ContextError):
+            find_repo(tmp_path_factory.mktemp("plain"))
+
+    def test_existing_file_is_preferred(self, tmp_path):
+        assert pick_file(tmp_path).name == "AGENTS.md"
+        (tmp_path / "CLAUDE.md").touch()
+        assert pick_file(tmp_path).name == "CLAUDE.md"
