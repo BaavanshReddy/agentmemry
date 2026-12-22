@@ -111,6 +111,8 @@ class Memory:
         since: Optional[TimeLike] = None,
         until: Optional[TimeLike] = None,
         min_importance: Optional[float] = None,
+        recency_weight: float = 0.0,
+        half_life_days: float = 30.0,
     ) -> list[dict]:
         """
         Retrieve the most relevant memories for a query.
@@ -128,10 +130,15 @@ class Memory:
             since:      Only memories created at or after this time.
             until:      Only memories created before this time.
             min_importance: Only memories at least this important.
+            recency_weight: How much newer memories are favoured, from 0.0
+                        (not at all) to 1.0 (order by age only).
+            half_life_days: Age at which the recency boost has halved.
 
         Returns:
             List of memory dicts (keys include id, content, metadata, tags,
-            source, importance, score, created_at, updated_at).
+            source, importance, score, rank_score, created_at,
+            updated_at). "score" is always plain similarity; "rank_score" also
+            includes recency and decides the order.
         """
         k = top_k or self.top_k
         t = threshold if threshold is not None else self.threshold
@@ -146,9 +153,10 @@ class Memory:
             min_importance=min_importance,
         )
 
+        ranking = {"recency_weight": recency_weight, "half_life_days": half_life_days}
         if diverse:
-            return mmr_search(query_vec, all_memories, top_k=k)
-        return search(query_vec, all_memories, top_k=k, threshold=t)
+            return mmr_search(query_vec, all_memories, top_k=k, **ranking)
+        return search(query_vec, all_memories, top_k=k, threshold=t, **ranking)
 
     def get_context(
         self,
