@@ -93,3 +93,46 @@ class TestForget:
         other.add("theirs", tags=["work"])
         mem.forget(tags="work")
         assert len(other.get_all()) == 1
+
+
+class TestDeduplicate:
+    def test_keeps_newest_and_merges_tags(self, mem):
+        mem.add("user likes tea", tags=["a"], created_at=100)
+        newest = mem.add("User likes tea!", tags=["b"], created_at=200)
+        mem.add("user has a dog")
+        removed = mem.deduplicate()
+        assert [m["created_at"] for m in removed] == [100]
+        assert len(mem.get_all()) == 2
+        assert mem.get_by_id(newest)["tags"] == ["b", "a"]
+
+    def test_importance_beats_age(self, mem):
+        important = mem.add("user likes tea", importance=0.9, created_at=100)
+        mem.add("user likes tea", created_at=200)
+        mem.deduplicate()
+        assert [m["id"] for m in mem.get_all()] == [important]
+
+    def test_different_numbers_are_different_facts(self, mem):
+        mem.add("standup is at 9")
+        mem.add("standup is at 10")
+        assert mem.find_duplicates(threshold=0.1) == []
+
+    def test_no_chaining(self, mem):
+        # "a b c d" ~ "a b c e" ~ "a b f e", but the first and last are not close.
+        mem.add("alpha beta gamma delta", created_at=300)
+        mem.add("alpha beta gamma echo", created_at=200)
+        mem.add("alpha beta foxtrot echo", created_at=100)
+        groups = mem.find_duplicates(threshold=0.7)
+        assert [[m["created_at"] for m in g] for g in groups] == [[300, 200]]
+
+    def test_find_changes_nothing(self, mem):
+        mem.add("same")
+        mem.add("same")
+        assert len(mem.find_duplicates()[0]) == 2
+        assert len(mem.get_all()) == 2
+
+    def test_empty_store(self, mem):
+        assert mem.deduplicate() == []
+
+    def test_bad_threshold(self, mem):
+        with pytest.raises(ValueError):
+            mem.deduplicate(threshold=0)

@@ -140,6 +140,13 @@ class MemoryStorage:
         self._conn.commit()
         return cursor.rowcount > 0
 
+    def set_tags(self, memory_id: str, agent_id: str, tags: list[str]):
+        self._conn.execute(
+            "UPDATE memories SET tags=? WHERE id=? AND agent_id=?",
+            (json.dumps(tags), memory_id, agent_id),
+        )
+        self._conn.commit()
+
     def delete(self, memory_id: str, agent_id: str) -> bool:
         return self.delete_many([memory_id], agent_id) > 0
 

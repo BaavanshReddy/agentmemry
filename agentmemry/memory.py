@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Iterable, Optional, Union
 
+from .dedupe import group_duplicates
 from .embeddings import embed, to_bytes
 from .fields import TimeLike, check_importance, normalize_tags, to_timestamp
 from .retrieval import mmr_search, search
@@ -272,6 +273,41 @@ class Memory:
         if not dry_run:
             self._storage.delete_many([m["id"] for m in matches], self.agent_id)
         return matches
+
+    def find_duplicates(self, threshold: float = 0.97) -> list[list[dict]]:
+        """
+        Group memories that say nearly the same thing, without changing them.
+
+        Args:
+            threshold: Similarity needed to count as a duplicate. Texts with
+                       different numbers in them never count.
+
+        Returns:
+            A list of groups. The first memory in each group is the one
+            deduplicate() would keep: the most important, then the newest.
+        """
+        if not 0.0 < threshold <= 1.0:
+            raise ValueError(f"threshold must be above 0.0 and at most 1.0, got {threshold}")
+        return group_duplicates(self.get_all(), threshold)
+
+    def deduplicate(self, threshold: float = 0.97) -> list[dict]:
+        """
+        Delete near-identical memories, keeping one from each group.
+        The kept memory gains the tags of the ones removed. Similar wording can
+        still mean different things, so check find_duplicates() first if the
+        data matters.
+
+        Returns:
+            The memories that were deleted.
+        """
+        removed = []
+        for keeper, *extras in self.find_duplicates(threshold):
+            tags = normalize_tags([t for m in (keeper, *extras) for t in m["tags"]])
+            if tags != keeper["tags"]:
+                self._storage.set_tags(keeper["id"], self.agent_id, tags)
+            removed += extras
+        self._storage.delete_many([m["id"] for m in removed], self.agent_id)
+        return removed
 
     def clear(self):
         """Delete all memories for this agent."""
