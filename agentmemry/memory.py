@@ -104,6 +104,13 @@ class Memory:
         top_k: Optional[int] = None,
         threshold: Optional[float] = None,
         diverse: bool = False,
+        *,
+        tags: Union[str, Iterable[str], None] = None,
+        match_all_tags: bool = False,
+        source: Optional[str] = None,
+        since: Optional[TimeLike] = None,
+        until: Optional[TimeLike] = None,
+        min_importance: Optional[float] = None,
     ) -> list[dict]:
         """
         Retrieve the most relevant memories for a query.
@@ -113,7 +120,14 @@ class Memory:
             top_k:      Override the default number of results.
             threshold:  Override the default minimum similarity score.
             diverse:    If True, use Maximal Marginal Relevance to
-                        return a more varied set of results.
+                        return a more varied set of results. The threshold
+                        does not apply in this mode.
+            tags:       Only memories with at least one of these tags.
+            match_all_tags: Require every tag instead of any one of them.
+            source:     Only memories with exactly this source.
+            since:      Only memories created at or after this time.
+            until:      Only memories created before this time.
+            min_importance: Only memories at least this important.
 
         Returns:
             List of memory dicts (keys include id, content, metadata, tags,
@@ -123,7 +137,14 @@ class Memory:
         t = threshold if threshold is not None else self.threshold
 
         query_vec = embed(query, self.model)
-        all_memories = self._storage.get_all(self.agent_id)
+        all_memories = self.get_all(
+            tags=tags,
+            match_all_tags=match_all_tags,
+            source=source,
+            since=since,
+            until=until,
+            min_importance=min_importance,
+        )
 
         if diverse:
             return mmr_search(query_vec, all_memories, top_k=k)
@@ -135,6 +156,7 @@ class Memory:
         top_k: Optional[int] = None,
         prefix: str = "Relevant memory: ",
         separator: str = "\n",
+        **search_options,
     ) -> str:
         """
         Return a formatted string of relevant memories ready to inject
@@ -149,11 +171,13 @@ class Memory:
             top_k:     Number of memories to include.
             prefix:    String prepended to each memory line.
             separator: String between memory lines.
+            search_options: Any other keyword argument of search(), such as
+                       tags or since.
 
         Returns:
             A plain-text block you can prepend to any LLM prompt.
         """
-        results = self.search(query, top_k=top_k)
+        results = self.search(query, top_k=top_k, **search_options)
         if not results:
             return ""
         lines = [f"{prefix}{r['content']}" for r in results]
@@ -180,9 +204,29 @@ class Memory:
         """Delete all memories for this agent."""
         self._storage.clear(self.agent_id)
 
-    def get_all(self) -> list[dict]:
-        """Return every memory for this agent, newest first."""
-        return self._storage.get_all(self.agent_id)
+    def get_all(
+        self,
+        *,
+        tags: Union[str, Iterable[str], None] = None,
+        match_all_tags: bool = False,
+        source: Optional[str] = None,
+        since: Optional[TimeLike] = None,
+        until: Optional[TimeLike] = None,
+        min_importance: Optional[float] = None,
+    ) -> list[dict]:
+        """
+        Return this agent's memories, newest first.
+        Takes the same filters as search(); with none, returns everything.
+        """
+        return self._storage.get_all(
+            self.agent_id,
+            tags=normalize_tags(tags),
+            match_all_tags=match_all_tags,
+            source=source,
+            since=to_timestamp(since),
+            until=to_timestamp(until),
+            min_importance=min_importance,
+        )
 
     def get_by_id(self, memory_id: str) -> Optional[dict]:
         """Fetch a single memory by its ID."""
