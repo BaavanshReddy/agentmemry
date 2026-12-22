@@ -69,13 +69,18 @@ class MemoryStorage:
         embedding: bytes,
         agent_id: str = "default",
         metadata: Optional[dict] = None,
+        tags: Optional[list[str]] = None,
+        source: Optional[str] = None,
+        importance: float = 0.5,
+        created_at: Optional[float] = None,
     ) -> str:
         memory_id = str(uuid.uuid4())
-        now = time.time()
+        now = time.time() if created_at is None else created_at
         self._conn.execute(
             """
-            INSERT INTO memories (id, agent_id, content, metadata, embedding, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO memories (id, agent_id, content, metadata, embedding,
+                                  created_at, updated_at, tags, source, importance)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 memory_id,
@@ -85,6 +90,9 @@ class MemoryStorage:
                 embedding,
                 now,
                 now,
+                json.dumps(tags or []),
+                source,
+                importance,
             ),
         )
         self._conn.commit()

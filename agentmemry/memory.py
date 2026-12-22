@@ -15,9 +15,10 @@ Quick start:
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Iterable, Optional, Union
 
 from .embeddings import embed, to_bytes
+from .fields import TimeLike, check_importance, normalize_tags, to_timestamp
 from .retrieval import mmr_search, search
 from .storage import MemoryStorage
 
@@ -54,17 +55,35 @@ class Memory:
     # Core API
     # ------------------------------------------------------------------
 
-    def add(self, content: str, metadata: Optional[dict] = None) -> str:
+    def add(
+        self,
+        content: str,
+        metadata: Optional[dict] = None,
+        *,
+        tags: Union[str, Iterable[str], None] = None,
+        source: Optional[str] = None,
+        importance: float = 0.5,
+        created_at: Optional[TimeLike] = None,
+    ) -> str:
         """
         Store a new memory.
 
         Args:
             content:   The text to remember (a fact, preference, event, etc.)
-            metadata:  Optional dict of extra fields (e.g. {"source": "user"}).
+            metadata:  Optional dict of extra fields (e.g. {"ticket": 42}).
+            tags:      Labels to filter by later. Stored in lowercase.
+            source:    Where the memory came from (e.g. "user", "slack").
+            importance: 0.0 (trivial) to 1.0 (critical). Stored and usable as
+                       a filter; it does not change search ranking.
+            created_at: When it happened, if not now. A datetime, date or
+                       Unix timestamp. Useful when importing old notes.
 
         Returns:
             The unique memory ID (UUID string).
         """
+        tags = normalize_tags(tags)
+        importance = check_importance(importance)
+        created = to_timestamp(created_at)
         vector = embed(content, self.model)
         blob = to_bytes(vector)
         memory_id = self._storage.insert(
@@ -72,6 +91,10 @@ class Memory:
             embedding=blob,
             agent_id=self.agent_id,
             metadata=metadata,
+            tags=tags,
+            source=source,
+            importance=importance,
+            created_at=created,
         )
         return memory_id
 
@@ -93,8 +116,8 @@ class Memory:
                         return a more varied set of results.
 
         Returns:
-            List of memory dicts (keys: id, content, metadata, score,
-            created_at, updated_at).
+            List of memory dicts (keys include id, content, metadata, tags,
+            source, importance, score, created_at, updated_at).
         """
         k = top_k or self.top_k
         t = threshold if threshold is not None else self.threshold
