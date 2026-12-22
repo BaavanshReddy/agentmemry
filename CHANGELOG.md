@@ -32,6 +32,8 @@ All notable changes to AgentMemry are listed here. The format follows
 - Example app: a local diary with an encrypted vault, in
   [examples/diary](examples/diary/README.md). It needs the new optional extra
   `agentmemry[diary]`.
+- MCP server, `agentmemry-mcp`, behind the optional extra `agentmemry[mcp]`. See
+  [docs/mcp.md](docs/mcp.md).
 
 ### Fixed
 
