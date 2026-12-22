@@ -56,8 +56,14 @@ class MemoryStorage:
     def _add_missing_columns(self):
         existing = {r["name"] for r in self._conn.execute("PRAGMA table_info(memories)")}
         for name, definition in self._ADDED_COLUMNS.items():
-            if name not in existing:
+            if name in existing:
+                continue
+            try:
                 self._conn.execute(f"ALTER TABLE memories ADD COLUMN {name} {definition}")
+            except sqlite3.OperationalError as error:
+                # Another process opened the same old file and got there first.
+                if "duplicate column" not in str(error):
+                    raise
 
     # ------------------------------------------------------------------
     # Write
