@@ -120,7 +120,7 @@ class Memory:
 
         Args:
             query:      Natural-language query string.
-            top_k:      Override the default number of results.
+            top_k:      Override the default limit. Zero returns no results.
             threshold:  Override the default minimum similarity score.
             diverse:    If True, use Maximal Marginal Relevance to
                         return a more varied set of results. The threshold
@@ -141,7 +141,11 @@ class Memory:
             updated_at). "score" is always plain similarity; "rank_score" also
             includes recency and decides the order.
         """
-        k = top_k or self.top_k
+        k = self.top_k if top_k is None else top_k
+        if k < 0:
+            raise ValueError("top_k must be non-negative")
+        if k == 0:
+            return []
         t = threshold if threshold is not None else self.threshold
 
         query_vec = embed(query, self.model)

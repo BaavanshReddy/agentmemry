@@ -18,6 +18,13 @@ mem.get_all(since=date(2026, 11, 1), until=date(2026, 12, 1))
 November. Both accept a `datetime`, a `date` (read as midnight local time) or a
 Unix timestamp.
 
+## Result limits
+
+Omit `top_k` to use the limit set on `Memory`. Passing `top_k=0` skips
+embedding the query and returns an empty list from `search()` or an empty
+string from `get_context()`. A negative limit raises `ValueError`.
+The same limits apply to ordinary and diverse searches.
+
 ## Favouring newer memories
 
 By default, search ranks by similarity only. To let age count as well:
