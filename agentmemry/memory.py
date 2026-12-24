@@ -148,11 +148,11 @@ class Memory:
         """
         vector = embed(content, self.model)
         blob = to_bytes(vector)
-        self._storage.update(memory_id, content, blob, metadata)
+        self._storage.update(memory_id, content, blob, metadata, agent_id=self.agent_id)
 
     def delete(self, memory_id: str):
         """Remove a specific memory by ID."""
-        self._storage.delete(memory_id)
+        self._storage.delete(memory_id, agent_id=self.agent_id)
 
     def clear(self):
         """Delete all memories for this agent."""
@@ -164,7 +164,7 @@ class Memory:
 
     def get_by_id(self, memory_id: str) -> Optional[dict]:
         """Fetch a single memory by its ID."""
-        return self._storage.get_by_id(memory_id)
+        return self._storage.get_by_id(memory_id, agent_id=self.agent_id)
 
     # ------------------------------------------------------------------
     # Stats / introspection
