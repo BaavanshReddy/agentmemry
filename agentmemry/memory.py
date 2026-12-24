@@ -17,9 +17,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from .storage import MemoryStorage
 from .embeddings import embed, to_bytes
-from .retrieval import search, mmr_search
+from .retrieval import mmr_search, search
+from .storage import MemoryStorage
 
 
 class Memory:
