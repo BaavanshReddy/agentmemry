@@ -15,11 +15,10 @@ Quick start:
 
 from __future__ import annotations
 
-import time
 from typing import Optional
 
 from .storage import MemoryStorage
-from .embeddings import embed, to_bytes, from_bytes
+from .embeddings import embed, to_bytes
 from .retrieval import search, mmr_search
 
 
@@ -97,14 +96,20 @@ class Memory:
             List of memory dicts (keys: id, content, metadata, score,
             created_at, updated_at).
         """
-        k = top_k or self.top_k
+        k = self.top_k if top_k is None else top_k
+        if k < 0:
+            raise ValueError("top_k must be non-negative")
+        if k == 0:
+            return []
         t = threshold if threshold is not None else self.threshold
 
-        query_vec = embed(query, self.model)
         all_memories = self._storage.get_all(self.agent_id)
+        if not all_memories:
+            return []
+        query_vec = embed(query, self.model)
 
         if diverse:
-            return mmr_search(query_vec, all_memories, top_k=k)
+            return mmr_search(query_vec, all_memories, top_k=k, threshold=t)
         return search(query_vec, all_memories, top_k=k, threshold=t)
 
     def get_context(

@@ -4,7 +4,6 @@ Pure numpy, no external vector DB needed.
 """
 
 import numpy as np
-from typing import Optional
 from .embeddings import from_bytes, cosine_similarity
 
 
@@ -48,6 +47,7 @@ def mmr_search(
     memories: list[dict],
     top_k: int = 5,
     lambda_param: float = 0.5,
+    threshold: float = 0.0,
 ) -> list[dict]:
     """
     Maximal Marginal Relevance — balances relevance with diversity.
@@ -66,7 +66,8 @@ def mmr_search(
             continue
         vec = from_bytes(blob)
         score = cosine_similarity(query_vector, vec)
-        candidates.append((score, vec, mem))
+        if score >= threshold:
+            candidates.append((score, vec, mem))
 
     selected = []
     selected_vecs = []

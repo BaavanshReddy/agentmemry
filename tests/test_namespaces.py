@@ -28,3 +28,16 @@ def test_id_operations_stay_in_namespace(agents):
     assert owner.get_by_id(key)["content"] == "dog"
     owner.delete(key)
     assert owner.get_by_id(key) is None
+
+
+@pytest.mark.parametrize("diverse", [False, True])
+def test_search_limits_apply_before_ranking(agents, diverse):
+    mem, _ = agents
+    mem.add("cat")
+    mem.add("dog")
+    assert mem.search("cat", top_k=0, diverse=diverse) == []
+    with pytest.raises(ValueError, match="top_k"):
+        mem.search("cat", top_k=-1, diverse=diverse)
+    results = mem.search("cat", threshold=0.9, diverse=diverse)
+    assert [row["content"] for row in results] == ["cat"]
+    assert len(mem.search("cat", threshold=0, diverse=diverse)) == 2
