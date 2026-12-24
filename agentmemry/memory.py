@@ -25,7 +25,7 @@ from .retrieval import search, mmr_search
 class Memory:
     """
     Local-first agent memory.  All data lives in a SQLite file on disk.
-    No API keys. No internet required. Works in any Python environment.
+    The first embedding may download model weights.
 
     Args:
         agent_id:   Namespace for this agent's memories. Use different IDs
