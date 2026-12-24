@@ -1,29 +1,8 @@
-# AgentMemry 🧠
+# AgentMemry
 
-**Local-first memory for AI agents. No cloud. No setup. Just SQLite.**
+AgentMemry stores short notes and their embeddings in a SQLite file. A Python agent can reopen that file in a later session and search for notes related to its current question.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![PyPI version](https://img.shields.io/pypi/v/agentmemry.svg)](https://pypi.org/project/agentmemry/)
-[![Tests: pytest](https://img.shields.io/badge/tests-pytest-green.svg)](tests/)
-
-Most agent memory frameworks require Postgres, Neo4j, or a cloud vector database. **AgentMemry doesn't.** It runs entirely on your machine using SQLite and local embeddings — making it the fastest way to add persistent memory to any Python agent.
-
----
-
-## Why AgentMemry?
-
-| Feature | AgentMemry | Mem0 | Zep | Letta |
-|---|---|---|---|---|
-| Local-first (no cloud DB) | ✅ | ❌ | ❌ | ❌ |
-| Zero setup | ✅ | ⚠️ | ❌ | ❌ |
-| No API key required | ✅ | ❌ | ❌ | ✅ |
-| Semantic search | ✅ | ✅ | ✅ | ✅ |
-| MMR diversity search | ✅ | ❌ | ❌ | ❌ |
-| Multi-agent isolation | ✅ | ✅ | ✅ | ✅ |
-| Exportable / portable | ✅ (single .db file) | ❌ | ❌ | ❌ |
-
----
+The default sentence transformer downloads its weights on first use unless they are cached. Embedding and ranking run locally. Each search scans the agent’s stored vectors, so this is a simple option for small collections.
 
 ## Installation
 
@@ -33,17 +12,13 @@ AgentMemry is published on PyPI as [`agentmemry`](https://pypi.org/project/agent
 pip install agentmemry
 ```
 
-Or install from source in editable mode:
+The development checkout requires Python 3.10 or newer. To install it in editable mode, run the following commands.
 
 ```bash
 git clone https://github.com/BaavanshReddy/agentmemry.git
 cd agentmemry
 pip install -e .
 ```
-
-No Docker. No database server. No API keys.
-
----
 
 ## Quickstart
 
@@ -59,7 +34,8 @@ mem.add("Authentication uses JWT tokens")
 
 # Search
 results = mem.search("what database are we using?")
-print(results[0]["content"])
+if results:
+    print(results[0]["content"])
 # → "The project uses FastAPI and PostgreSQL"
 
 # Inject context directly into a system prompt
@@ -76,7 +52,7 @@ print(context)
 
 | Parameter | Default | Description |
 |---|---|---|
-| `agent_id` | `"default"` | Namespace — different agents sharing one DB stay isolated |
+| `agent_id` | `"default"` | Filter reads and writes by agent ID |
 | `db_path` | `"agentmemry.db"` | Path to the SQLite file (created automatically) |
 | `model` | `"all-MiniLM-L6-v2"` | sentence-transformers model for local embeddings |
 | `top_k` | `5` | Default results returned by `search()` |
@@ -104,7 +80,7 @@ for r in results:
     print(r["content"], r["score"])
 ```
 
-Set `diverse=True` to use **Maximal Marginal Relevance** (MMR) — returns a more varied set of results instead of near-duplicates.
+Set `diverse=True` to reduce near-duplicates. In this checkout, both ranking modes apply the similarity threshold before selecting results. A limit of zero returns an empty list.
 
 ---
 
@@ -137,30 +113,26 @@ mem.stats()                          # Count, db path, model info
 
 ---
 
-## Use case: Coding agent with persistent project memory
+## Reopen a project in another session
 
 ```python
 from agentmemry import Memory
 
-mem = Memory(agent_id="coding_assistant")
+with Memory(agent_id="coding_assistant", db_path="project.db") as session:
+    note_id = session.add("We use Alembic for migrations.")
 
-# Session 1 — onboarding
-mem.add("This project uses Python 3.11 and FastAPI")
-mem.add("Database is PostgreSQL with SQLAlchemy ORM")
-mem.add("We use Alembic for migrations, not raw SQL")
-mem.add("Tests are written with pytest, coverage must stay above 80%")
+# A new connection can look up the same note without embedding it again.
+with Memory(agent_id="coding_assistant", db_path="project.db") as session:
+    note = session.get_by_id(note_id)
+    print(note["content"])
 
-# Session 2 — new conversation, agent remembers everything
-context = mem.get_context("How should I set up a new migration?")
-# → Relevant memory: We use Alembic for migrations, not raw SQL
-# → Relevant memory: Database is PostgreSQL with SQLAlchemy ORM
 ```
 
 ---
 
 ## Multi-agent support
 
-Multiple agents can share the same database file without interfering:
+To keep each agent’s queries separate, give it a distinct ID.
 
 ```python
 agent_a = Memory(agent_id="planner",   db_path="agents.db")
@@ -168,78 +140,15 @@ agent_b = Memory(agent_id="executor",  db_path="agents.db")
 agent_c = Memory(agent_id="reviewer",  db_path="agents.db")
 ```
 
-Each agent only sees its own memories.
+Searches are filtered by agent ID.
 
 ---
 
-## How it works
+## Search and testing
 
-```
-User input
-    │
-    ▼
-sentence-transformers (local, offline)
-    │  Converts text → float32 vector
-    ▼
-SQLite (agentmemry.db)
-    │  Stores content + embedding blob + metadata
-    ▼
-Cosine similarity search (numpy)
-    │  Ranks stored memories by relevance
-    ▼
-Top-K results → injected into LLM prompt
-```
+Search ranks normalized embeddings by cosine similarity. With `diverse=True`, maximal marginal relevance penalizes results that repeat a stronger match. Use a separate database file when agents need an access boundary. A namespace is only a query filter.
 
-No network calls. No external services. All computation happens in Python.
-
----
-
-## Running the examples
-
-```bash
-# Clone the repo
-git clone https://github.com/BaavanshReddy/agentmemry.git
-cd agentmemry
-
-# Install dependencies
-pip install -e ".[dev]"
-
-# Run quickstart
-python examples/basic_usage.py
-
-# Run coding agent example
-python examples/coding_agent.py
-
-# Run tests
-pytest tests/ -v
-```
-
----
-
-## Requirements
-
-- Python 3.10+
-- sentence-transformers
-- numpy
-
----
-
-## Roadmap
-
-- [x] Publish to PyPI
-- [ ] Automatic memory deduplication
-- [ ] Time-decay scoring (older memories ranked lower)
-- [ ] Memory compression for long-running agents
-- [ ] LangChain / LlamaIndex integration
-- [ ] Benchmark results on LongMemEval
-
----
-
-## Contributing
-
-Pull requests are welcome. For major changes, open an issue first.
-
----
+From a checkout, install the development dependencies with `pip install -e ".[dev]"`. Run `python -m pytest tests/test_namespaces.py` for deterministic checks without a model download, or `python -m pytest` to include the model-backed tests. The fixes on this branch apply to the source checkout. Check the package version before assuming a published release contains them.
 
 ## License
 

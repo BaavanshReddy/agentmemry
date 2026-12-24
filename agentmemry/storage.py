@@ -72,19 +72,19 @@ class MemoryStorage:
         self._conn.commit()
         return memory_id
 
-    def update(self, memory_id: str, content: str, embedding: bytes, metadata: Optional[dict] = None):
+    def update(self, memory_id: str, content: str, embedding: bytes, metadata: Optional[dict] = None, *, agent_id: str = "default"):
         now = time.time()
         self._conn.execute(
             """
             UPDATE memories SET content=?, embedding=?, metadata=?, updated_at=?
-            WHERE id=?
+            WHERE id=? AND agent_id=?
             """,
-            (content, embedding, json.dumps(metadata or {}), now, memory_id),
+            (content, embedding, json.dumps(metadata or {}), now, memory_id, agent_id),
         )
         self._conn.commit()
 
-    def delete(self, memory_id: str):
-        self._conn.execute("DELETE FROM memories WHERE id=?", (memory_id,))
+    def delete(self, memory_id: str, *, agent_id: str = "default"):
+        self._conn.execute("DELETE FROM memories WHERE id=? AND agent_id=?", (memory_id, agent_id))
         self._conn.commit()
 
     def clear(self, agent_id: str = "default"):
@@ -102,9 +102,9 @@ class MemoryStorage:
         ).fetchall()
         return [self._row_to_dict(r) for r in rows]
 
-    def get_by_id(self, memory_id: str) -> Optional[dict]:
+    def get_by_id(self, memory_id: str, *, agent_id: str = "default") -> Optional[dict]:
         row = self._conn.execute(
-            "SELECT * FROM memories WHERE id=?", (memory_id,)
+            "SELECT * FROM memories WHERE id=? AND agent_id=?", (memory_id, agent_id)
         ).fetchone()
         return self._row_to_dict(row) if row else None
 
