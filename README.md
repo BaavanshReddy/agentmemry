@@ -20,10 +20,6 @@ cd agentmemry
 pip install -e .
 ```
 
-No Docker. No database server. No API keys.
-
----
-
 ## Quickstart
 
 ```python
@@ -56,7 +52,7 @@ print(context)
 
 | Parameter | Default | Description |
 |---|---|---|
-| `agent_id` | `"default"` | Namespace — different agents sharing one DB stay isolated |
+| `agent_id` | `"default"` | Filter reads and writes by agent ID |
 | `db_path` | `"agentmemry.db"` | Path to the SQLite file (created automatically) |
 | `model` | `"all-MiniLM-L6-v2"` | sentence-transformers model for local embeddings |
 | `top_k` | `5` | Default results returned by `search()` |
@@ -84,7 +80,7 @@ for r in results:
     print(r["content"], r["score"])
 ```
 
-Set `diverse=True` to use **Maximal Marginal Relevance** (MMR) — returns a more varied set of results instead of near-duplicates.
+Set `diverse=True` to reduce near-duplicates. In this checkout, both ranking modes apply the similarity threshold before selecting results. A limit of zero returns an empty list.
 
 ---
 
@@ -117,30 +113,26 @@ mem.stats()                          # Count, db path, model info
 
 ---
 
-## Use case: Coding agent with persistent project memory
+## Reopen a project in another session
 
 ```python
 from agentmemry import Memory
 
-mem = Memory(agent_id="coding_assistant")
+with Memory(agent_id="coding_assistant", db_path="project.db") as session:
+    note_id = session.add("We use Alembic for migrations.")
 
-# Session 1 — onboarding
-mem.add("This project uses Python 3.11 and FastAPI")
-mem.add("Database is PostgreSQL with SQLAlchemy ORM")
-mem.add("We use Alembic for migrations, not raw SQL")
-mem.add("Tests are written with pytest, coverage must stay above 80%")
+# A new connection can look up the same note without embedding it again.
+with Memory(agent_id="coding_assistant", db_path="project.db") as session:
+    note = session.get_by_id(note_id)
+    print(note["content"])
 
-# Session 2 — new conversation, agent remembers everything
-context = mem.get_context("How should I set up a new migration?")
-# → Relevant memory: We use Alembic for migrations, not raw SQL
-# → Relevant memory: Database is PostgreSQL with SQLAlchemy ORM
 ```
 
 ---
 
 ## Multi-agent support
 
-Multiple agents can share the same database file without interfering:
+To keep each agent’s queries separate, give it a distinct ID.
 
 ```python
 agent_a = Memory(agent_id="planner",   db_path="agents.db")

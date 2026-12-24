@@ -41,3 +41,16 @@ def test_search_limits_apply_before_ranking(agents, diverse):
     results = mem.search("cat", threshold=0.9, diverse=diverse)
     assert [row["content"] for row in results] == ["cat"]
     assert len(mem.search("cat", threshold=0, diverse=diverse)) == 2
+
+
+def test_reopen_preserves_note_and_owner(tmp_path, monkeypatch):
+    path = tmp_path / "project.db"
+    vector = np.array([1, 0], dtype=np.float32)
+    with monkeypatch.context() as patch:
+        patch.setattr("agentmemry.memory.embed", lambda *_: vector)
+        with Memory("coding_assistant", path) as session:
+            key = session.add("We use Alembic for migrations.")
+    with Memory("coding_assistant", path) as session:
+        assert session.get_by_id(key)["content"] == "We use Alembic for migrations."
+    with Memory("reviewer", path) as other:
+        assert other.get_by_id(key) is None
