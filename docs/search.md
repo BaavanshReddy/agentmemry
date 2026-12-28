@@ -36,5 +36,5 @@ Each result keeps `score` (plain similarity) next to `rank_score`. The
 similarity threshold still applies, so an unrelated memory is not returned just
 because it is new.
 
-With `diverse=True`, recency is part of the relevance side of MMR. That mode
-does not use the threshold.
+With `diverse=True`, recency is part of the relevance side of MMR. The
+threshold applies there too: weak matches are dropped before anything is picked.

@@ -26,7 +26,7 @@ from .storage import MemoryStorage
 class Memory:
     """
     Local-first agent memory.  All data lives in a SQLite file on disk.
-    No API keys. No internet required. Works in any Python environment.
+    The first embedding may download model weights.
 
     Args:
         agent_id:   Namespace for this agent's memories. Use different IDs
@@ -122,8 +122,7 @@ class Memory:
             top_k:      Override the default number of results.
             threshold:  Override the default minimum similarity score.
             diverse:    If True, use Maximal Marginal Relevance to
-                        return a more varied set of results. The threshold
-                        does not apply in this mode.
+                        return a more varied set of results.
             tags:       Only memories with at least one of these tags.
             match_all_tags: Require every tag instead of any one of them.
             source:     Only memories with exactly this source.
@@ -140,10 +139,13 @@ class Memory:
             updated_at). "score" is always plain similarity; "rank_score" also
             includes recency and decides the order.
         """
-        k = top_k or self.top_k
+        k = self.top_k if top_k is None else top_k
+        if k < 0:
+            raise ValueError("top_k must be non-negative")
+        if k == 0:
+            return []
         t = threshold if threshold is not None else self.threshold
 
-        query_vec = embed(query, self.model)
         all_memories = self.get_all(
             tags=tags,
             match_all_tags=match_all_tags,
@@ -152,10 +154,13 @@ class Memory:
             until=until,
             min_importance=min_importance,
         )
+        if not all_memories:
+            return []
+        query_vec = embed(query, self.model)
 
         ranking = {"recency_weight": recency_weight, "half_life_days": half_life_days}
         if diverse:
-            return mmr_search(query_vec, all_memories, top_k=k, **ranking)
+            return mmr_search(query_vec, all_memories, top_k=k, threshold=t, **ranking)
         return search(query_vec, all_memories, top_k=k, threshold=t, **ranking)
 
     def get_context(
@@ -202,11 +207,11 @@ class Memory:
         """
         vector = embed(content, self.model)
         blob = to_bytes(vector)
-        self._storage.update(memory_id, content, blob, metadata)
+        self._storage.update(memory_id, content, blob, metadata, agent_id=self.agent_id)
 
     def delete(self, memory_id: str):
         """Remove a specific memory by ID."""
-        self._storage.delete(memory_id)
+        self._storage.delete(memory_id, agent_id=self.agent_id)
 
     def clear(self):
         """Delete all memories for this agent."""
@@ -238,7 +243,7 @@ class Memory:
 
     def get_by_id(self, memory_id: str) -> Optional[dict]:
         """Fetch a single memory by its ID."""
-        return self._storage.get_by_id(memory_id)
+        return self._storage.get_by_id(memory_id, agent_id=self.agent_id)
 
     # ------------------------------------------------------------------
     # Stats / introspection

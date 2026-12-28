@@ -87,6 +87,7 @@ def mmr_search(
     memories: list[dict],
     top_k: int = 5,
     lambda_param: float = 0.5,
+    threshold: float = 0.0,
     recency_weight: float = 0.0,
     half_life_days: float = 30.0,
     now: Optional[float] = None,
@@ -98,7 +99,8 @@ def mmr_search(
     lambda_param=1.0  → pure relevance (same as search())
     lambda_param=0.0  → pure diversity
 
-    The recency options work as in search() and adjust the relevance side.
+    The threshold drops weak matches before anything is picked. The recency
+    options work as in search() and adjust the relevance side.
     """
     _check_recency_options(recency_weight, half_life_days)
     now = time.time() if now is None else now
@@ -112,8 +114,9 @@ def mmr_search(
             continue
         vec = from_bytes(blob)
         score = cosine_similarity(query_vector, vec)
-        rank = _rank_score(score, mem, recency_weight, half_life_days, now)
-        candidates.append((rank, vec, {**mem, "score": round(score, 4), "rank_score": round(rank, 4)}))
+        if score >= threshold:
+            rank = _rank_score(score, mem, recency_weight, half_life_days, now)
+            candidates.append((rank, vec, {**mem, "score": round(score, 4), "rank_score": round(rank, 4)}))
 
     selected = []
     selected_vecs = []
