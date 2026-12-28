@@ -1,8 +1,8 @@
 """Load sentence-transformer weights on demand and encode text locally."""
 
-import numpy as np
 from typing import Union
 
+import numpy as np
 
 _model_cache: dict = {}
 

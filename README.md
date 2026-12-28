@@ -12,7 +12,7 @@ AgentMemry is published on PyPI as [`agentmemry`](https://pypi.org/project/agent
 pip install agentmemry
 ```
 
-Or install from source in editable mode:
+The development checkout requires Python 3.10 or newer. To install it in editable mode, run the following commands.
 
 ```bash
 git clone https://github.com/BaavanshReddy/agentmemry.git
