@@ -54,9 +54,11 @@ def test_long_half_life_weakens_the_boost():
     assert ids(rows)[0] == "old_exact"
 
 
-def test_recency_does_not_bypass_threshold():
-    rows = search(QUERY, [memory("unrelated", 0.1, 0)], threshold=0.5, now=NOW, recency_weight=0.9)
-    assert rows == []
+@pytest.mark.parametrize("ranker", [search, mmr_search])
+def test_recency_does_not_bypass_threshold(ranker):
+    memories = [memory("unrelated", 0.1, 0), memory("related", 0.9, 300)]
+    rows = ranker(QUERY, memories, threshold=0.5, now=NOW, recency_weight=0.9)
+    assert ids(rows) == ["related"]
 
 
 @pytest.mark.parametrize("ranker", [search, mmr_search])
@@ -64,6 +66,14 @@ def test_recency_does_not_bypass_threshold():
 def test_bad_options_are_rejected(ranker, bad):
     with pytest.raises(ValueError):
         ranker(QUERY, MEMORIES, **bad)
+
+
+def test_bad_options_are_rejected_on_an_empty_store(tmp_path, fake_embed):
+    with Memory(db_path=str(tmp_path / "m.db")) as mem:
+        with pytest.raises(ValueError, match="recency_weight"):
+            mem.search("anything", recency_weight=5)
+        with pytest.raises(ValueError, match="half_life_days"):
+            mem.search("anything", top_k=0, half_life_days=0)
 
 
 def test_memory_search_uses_recency(tmp_path, fake_embed):

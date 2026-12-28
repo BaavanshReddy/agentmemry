@@ -19,7 +19,7 @@ from typing import Iterable, Optional, Union
 
 from .embeddings import embed, to_bytes
 from .fields import TimeLike, check_importance, normalize_tags, to_timestamp
-from .retrieval import mmr_search, search
+from .retrieval import _check_recency_options, mmr_search, search
 from .storage import MemoryStorage
 
 
@@ -142,6 +142,8 @@ class Memory:
         k = self.top_k if top_k is None else top_k
         if k < 0:
             raise ValueError("top_k must be non-negative")
+        # Checked here too, so a bad value fails even with nothing to search.
+        _check_recency_options(recency_weight, half_life_days)
         if k == 0:
             return []
         t = threshold if threshold is not None else self.threshold
