@@ -24,6 +24,13 @@ All notable changes to AgentMemry are listed here. The format follows
   `half_life_days`. Results gain a `rank_score` field; `score` is still plain
   similarity. See [docs/search.md](docs/search.md).
 
+### Fixed
+
+- `search(top_k=0)` returns nothing instead of falling back to the default
+  number of results, and a negative `top_k` raises `ValueError`.
+- `search(diverse=True)` respects `threshold`. Before, it could return memories
+  that had little to do with the query.
+
 ## [0.1.1] - 2026-09-23
 
 ### Changed
