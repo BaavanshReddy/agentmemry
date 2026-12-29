@@ -23,9 +23,14 @@ All notable changes to AgentMemry are listed here. The format follows
 - Optional recency weighting in `search()` through `recency_weight` and
   `half_life_days`. Results gain a `rank_score` field; `score` is still plain
   similarity. See [docs/search.md](docs/search.md).
+- `forget()` deletes memories by filter; `find_duplicates()` and
+  `deduplicate()` handle near-identical ones. `update()` can change `tags`,
+  `source` and `importance`. See [docs/lifecycle.md](docs/lifecycle.md).
 
 ### Fixed
 
+- `get_by_id()`, `update()` and `delete()` now only reach the agent's own
+  memories. Before, any agent sharing the file could use another agent's ids.
 - `search(top_k=0)` returns nothing instead of falling back to the default
   number of results, and a negative `top_k` raises `ValueError`.
 - `search(diverse=True)` respects `threshold`. Before, it could return memories

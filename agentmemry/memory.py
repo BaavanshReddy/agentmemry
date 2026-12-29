@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Iterable, Optional, Union
 
+from .dedupe import group_duplicates
 from .embeddings import embed, to_bytes
 from .fields import TimeLike, check_importance, normalize_tags, to_timestamp
 from .retrieval import _check_recency_options, mmr_search, search
@@ -198,7 +199,16 @@ class Memory:
         lines = [f"{prefix}{r['content']}" for r in results]
         return separator.join(lines)
 
-    def update(self, memory_id: str, content: str, metadata: Optional[dict] = None):
+    def update(
+        self,
+        memory_id: str,
+        content: str,
+        metadata: Optional[dict] = None,
+        *,
+        tags: Union[str, Iterable[str], None] = None,
+        source: Optional[str] = None,
+        importance: Optional[float] = None,
+    ) -> bool:
         """
         Overwrite an existing memory's content and re-embed it.
 
@@ -206,14 +216,113 @@ class Memory:
             memory_id: The ID returned by add().
             content:   New text content.
             metadata:  New metadata dict (replaces old one entirely).
-        """
-        vector = embed(content, self.model)
-        blob = to_bytes(vector)
-        self._storage.update(memory_id, content, blob, metadata, agent_id=self.agent_id)
+            tags:      New tags. Leave out to keep the current ones, or pass
+                       [] to remove them all.
+            source:    New source. Leave out to keep the current one.
+            importance: New importance. Leave out to keep the current one.
 
-    def delete(self, memory_id: str):
-        """Remove a specific memory by ID."""
-        self._storage.delete(memory_id, agent_id=self.agent_id)
+        Returns:
+            True if the memory existed for this agent and was updated.
+        """
+        if tags is not None:
+            tags = normalize_tags(tags)
+        if importance is not None:
+            importance = check_importance(importance)
+        vector = embed(content, self.model)
+        return self._storage.update(
+            memory_id,
+            content,
+            to_bytes(vector),
+            metadata,
+            agent_id=self.agent_id,
+            tags=tags,
+            source=source,
+            importance=importance,
+        )
+
+    def delete(self, memory_id: str) -> bool:
+        """Remove one of this agent's memories. Returns True if it existed."""
+        return self._storage.delete(memory_id, agent_id=self.agent_id)
+
+    def forget(
+        self,
+        *,
+        tags: Union[str, Iterable[str], None] = None,
+        match_all_tags: bool = False,
+        source: Optional[str] = None,
+        since: Optional[TimeLike] = None,
+        until: Optional[TimeLike] = None,
+        max_importance: Optional[float] = None,
+        dry_run: bool = False,
+    ) -> list[dict]:
+        """
+        Delete every memory that matches all the given filters.
+
+        Args:
+            tags, match_all_tags, source, since, until: As in search().
+            max_importance: Only memories at most this important.
+            dry_run:   Return the matches without deleting them.
+
+        Returns:
+            The memories that were deleted (or would be, with dry_run).
+
+        Raises:
+            ValueError: If no filter is given (use clear() to delete
+                       everything), if tags is an empty list, or if
+                       max_importance is outside 0.0 to 1.0.
+        """
+        if all(v is None for v in (tags, source, since, until, max_importance)):
+            raise ValueError("forget() needs at least one filter; use clear() to delete everything")
+        # search() ignores an empty tag list. Here that would delete more than asked.
+        if tags is not None:
+            tags = normalize_tags(tags)
+            if not tags:
+                raise ValueError("forget() got an empty list of tags; leave tags out to match any")
+        if max_importance is not None:
+            max_importance = check_importance(max_importance)
+        matches = self.get_all(
+            tags=tags, match_all_tags=match_all_tags, source=source, since=since, until=until
+        )
+        if max_importance is not None:
+            matches = [m for m in matches if m["importance"] <= max_importance]
+        if not dry_run:
+            self._storage.delete_many([m["id"] for m in matches], agent_id=self.agent_id)
+        return matches
+
+    def find_duplicates(self, threshold: float = 0.97) -> list[list[dict]]:
+        """
+        Group memories that say nearly the same thing, without changing them.
+
+        Args:
+            threshold: Similarity needed to count as a duplicate. Texts with
+                       different numbers in them never count.
+
+        Returns:
+            A list of groups. The first memory in each group is the one
+            deduplicate() would keep: the most important, then the newest.
+        """
+        if not 0.0 < threshold <= 1.0:
+            raise ValueError(f"threshold must be above 0.0 and at most 1.0, got {threshold}")
+        return group_duplicates(self.get_all(), threshold)
+
+    def deduplicate(self, threshold: float = 0.97) -> list[dict]:
+        """
+        Delete near-identical memories, keeping one from each group.
+        The kept memory gains the tags of the ones removed. Similar wording can
+        still mean different things, so check find_duplicates() first if the
+        data matters.
+
+        Returns:
+            The memories that were deleted.
+        """
+        removed = []
+        for keeper, *extras in self.find_duplicates(threshold):
+            tags = normalize_tags([t for m in (keeper, *extras) for t in m["tags"]])
+            if tags != keeper["tags"]:
+                self._storage.set_tags(keeper["id"], tags, agent_id=self.agent_id)
+            removed += extras
+        self._storage.delete_many([m["id"] for m in removed], agent_id=self.agent_id)
+        return removed
 
     def clear(self):
         """Delete all memories for this agent."""
@@ -244,7 +353,7 @@ class Memory:
         )
 
     def get_by_id(self, memory_id: str) -> Optional[dict]:
-        """Fetch a single memory by its ID."""
+        """Fetch one of this agent's memories by its ID, or None."""
         return self._storage.get_by_id(memory_id, agent_id=self.agent_id)
 
     # ------------------------------------------------------------------
