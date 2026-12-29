@@ -267,11 +267,19 @@ class Memory:
             The memories that were deleted (or would be, with dry_run).
 
         Raises:
-            ValueError: If no filter is given. Use clear() to delete everything.
+            ValueError: If no filter is given (use clear() to delete
+                       everything), if tags is an empty list, or if
+                       max_importance is outside 0.0 to 1.0.
         """
-        tags = normalize_tags(tags)
-        if not tags and all(v is None for v in (source, since, until, max_importance)):
+        if all(v is None for v in (tags, source, since, until, max_importance)):
             raise ValueError("forget() needs at least one filter; use clear() to delete everything")
+        # search() ignores an empty tag list. Here that would delete more than asked.
+        if tags is not None:
+            tags = normalize_tags(tags)
+            if not tags:
+                raise ValueError("forget() got an empty list of tags; leave tags out to match any")
+        if max_importance is not None:
+            max_importance = check_importance(max_importance)
         matches = self.get_all(
             tags=tags, match_all_tags=match_all_tags, source=source, since=since, until=until
         )

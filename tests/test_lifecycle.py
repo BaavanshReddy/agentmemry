@@ -84,6 +84,15 @@ class TestForget:
             mem.forget(**filters)
         assert len(mem.get_all()) == 3
 
+    @pytest.mark.parametrize(
+        "filters",
+        [{"max_importance": 50}, {"max_importance": -1}, {"tags": [], "source": "slack"}],
+    )
+    def test_refuses_filters_that_would_delete_too_much(self, mem, filters):
+        with pytest.raises(ValueError):
+            mem.forget(**filters)
+        assert len(mem.get_all()) == 3
+
     def test_dry_run_deletes_nothing(self, mem):
         assert len(mem.forget(tags="work", dry_run=True)) == 2
         assert len(mem.get_all()) == 3
