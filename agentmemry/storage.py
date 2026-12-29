@@ -127,10 +127,37 @@ class MemoryStorage:
     # Read
     # ------------------------------------------------------------------
 
-    def get_all(self, agent_id: str = "default") -> list[dict]:
+    def get_all(
+        self,
+        agent_id: str = "default",
+        tags: Optional[list[str]] = None,
+        match_all_tags: bool = False,
+        source: Optional[str] = None,
+        since: Optional[float] = None,
+        until: Optional[float] = None,
+        min_importance: Optional[float] = None,
+    ) -> list[dict]:
+        """Return an agent's memories, newest first. Filters combine with AND."""
+        where = ["agent_id = ?"]
+        params: list = [agent_id]
+        if tags:
+            marks = ", ".join("?" * len(tags))
+            where.append(
+                f"(SELECT COUNT(*) FROM json_each(memories.tags) WHERE value IN ({marks})) >= ?"
+            )
+            params += [*tags, len(tags) if match_all_tags else 1]
+        for clause, value in (
+            ("source = ?", source),
+            ("created_at >= ?", since),
+            ("created_at < ?", until),
+            ("importance >= ?", min_importance),
+        ):
+            if value is not None:
+                where.append(clause)
+                params.append(value)
         rows = self._conn.execute(
-            "SELECT * FROM memories WHERE agent_id=? ORDER BY created_at DESC",
-            (agent_id,),
+            f"SELECT * FROM memories WHERE {' AND '.join(where)} ORDER BY created_at DESC",
+            params,
         ).fetchall()
         return [self._row_to_dict(r) for r in rows]
 

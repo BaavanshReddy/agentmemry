@@ -18,6 +18,18 @@ All notable changes to AgentMemry are listed here. The format follows
 - `Memory.add()` accepts `tags`, `source`, `importance` and `created_at`.
   Databases from 0.1.x gain the new columns when first opened. See
   [docs/metadata.md](docs/metadata.md).
+- Filters for `search()`, `get_all()` and `get_context()`: `tags`,
+  `match_all_tags`, `source`, `since`, `until` and `min_importance`.
+- Optional recency weighting in `search()` through `recency_weight` and
+  `half_life_days`. Results gain a `rank_score` field; `score` is still plain
+  similarity. See [docs/search.md](docs/search.md).
+
+### Fixed
+
+- `search(top_k=0)` returns nothing instead of falling back to the default
+  number of results, and a negative `top_k` raises `ValueError`.
+- `search(diverse=True)` respects `threshold`. Before, it could return memories
+  that had little to do with the query.
 
 ## [0.1.1] - 2026-09-23
 
