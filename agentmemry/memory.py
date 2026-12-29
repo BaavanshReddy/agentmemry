@@ -20,14 +20,14 @@ from typing import Iterable, Optional, Union
 from .dedupe import group_duplicates
 from .embeddings import embed, to_bytes
 from .fields import TimeLike, check_importance, normalize_tags, to_timestamp
-from .retrieval import mmr_search, search
+from .retrieval import _check_recency_options, mmr_search, search
 from .storage import MemoryStorage
 
 
 class Memory:
     """
     Local-first agent memory.  All data lives in a SQLite file on disk.
-    No API keys. No internet required. Works in any Python environment.
+    The first embedding may download model weights.
 
     Args:
         agent_id:   Namespace for this agent's memories. Use different IDs
@@ -123,8 +123,7 @@ class Memory:
             top_k:      Override the default number of results.
             threshold:  Override the default minimum similarity score.
             diverse:    If True, use Maximal Marginal Relevance to
-                        return a more varied set of results. The threshold
-                        does not apply in this mode.
+                        return a more varied set of results.
             tags:       Only memories with at least one of these tags.
             match_all_tags: Require every tag instead of any one of them.
             source:     Only memories with exactly this source.
@@ -141,10 +140,15 @@ class Memory:
             updated_at). "score" is always plain similarity; "rank_score" also
             includes recency and decides the order.
         """
-        k = top_k or self.top_k
+        k = self.top_k if top_k is None else top_k
+        if k < 0:
+            raise ValueError("top_k must be non-negative")
+        # Checked here too, so a bad value fails even with nothing to search.
+        _check_recency_options(recency_weight, half_life_days)
+        if k == 0:
+            return []
         t = threshold if threshold is not None else self.threshold
 
-        query_vec = embed(query, self.model)
         all_memories = self.get_all(
             tags=tags,
             match_all_tags=match_all_tags,
@@ -153,10 +157,13 @@ class Memory:
             until=until,
             min_importance=min_importance,
         )
+        if not all_memories:
+            return []
+        query_vec = embed(query, self.model)
 
         ranking = {"recency_weight": recency_weight, "half_life_days": half_life_days}
         if diverse:
-            return mmr_search(query_vec, all_memories, top_k=k, **ranking)
+            return mmr_search(query_vec, all_memories, top_k=k, threshold=t, **ranking)
         return search(query_vec, all_memories, top_k=k, threshold=t, **ranking)
 
     def get_context(
@@ -224,10 +231,10 @@ class Memory:
         vector = embed(content, self.model)
         return self._storage.update(
             memory_id,
-            self.agent_id,
             content,
             to_bytes(vector),
             metadata,
+            agent_id=self.agent_id,
             tags=tags,
             source=source,
             importance=importance,
@@ -235,7 +242,7 @@ class Memory:
 
     def delete(self, memory_id: str) -> bool:
         """Remove one of this agent's memories. Returns True if it existed."""
-        return self._storage.delete(memory_id, self.agent_id)
+        return self._storage.delete(memory_id, agent_id=self.agent_id)
 
     def forget(
         self,
@@ -260,18 +267,26 @@ class Memory:
             The memories that were deleted (or would be, with dry_run).
 
         Raises:
-            ValueError: If no filter is given. Use clear() to delete everything.
+            ValueError: If no filter is given (use clear() to delete
+                       everything), if tags is an empty list, or if
+                       max_importance is outside 0.0 to 1.0.
         """
-        tags = normalize_tags(tags)
-        if not tags and all(v is None for v in (source, since, until, max_importance)):
+        if all(v is None for v in (tags, source, since, until, max_importance)):
             raise ValueError("forget() needs at least one filter; use clear() to delete everything")
+        # search() ignores an empty tag list. Here that would delete more than asked.
+        if tags is not None:
+            tags = normalize_tags(tags)
+            if not tags:
+                raise ValueError("forget() got an empty list of tags; leave tags out to match any")
+        if max_importance is not None:
+            max_importance = check_importance(max_importance)
         matches = self.get_all(
             tags=tags, match_all_tags=match_all_tags, source=source, since=since, until=until
         )
         if max_importance is not None:
             matches = [m for m in matches if m["importance"] <= max_importance]
         if not dry_run:
-            self._storage.delete_many([m["id"] for m in matches], self.agent_id)
+            self._storage.delete_many([m["id"] for m in matches], agent_id=self.agent_id)
         return matches
 
     def find_duplicates(self, threshold: float = 0.97) -> list[list[dict]]:
@@ -304,9 +319,9 @@ class Memory:
         for keeper, *extras in self.find_duplicates(threshold):
             tags = normalize_tags([t for m in (keeper, *extras) for t in m["tags"]])
             if tags != keeper["tags"]:
-                self._storage.set_tags(keeper["id"], self.agent_id, tags)
+                self._storage.set_tags(keeper["id"], tags, agent_id=self.agent_id)
             removed += extras
-        self._storage.delete_many([m["id"] for m in removed], self.agent_id)
+        self._storage.delete_many([m["id"] for m in removed], agent_id=self.agent_id)
         return removed
 
     def clear(self):
@@ -339,7 +354,7 @@ class Memory:
 
     def get_by_id(self, memory_id: str) -> Optional[dict]:
         """Fetch one of this agent's memories by its ID, or None."""
-        return self._storage.get_by_id(memory_id, self.agent_id)
+        return self._storage.get_by_id(memory_id, agent_id=self.agent_id)
 
     # ------------------------------------------------------------------
     # Stats / introspection

@@ -22,8 +22,10 @@ mem.forget(until=old, max_importance=0.3)                 # then delete
 ```
 
 It takes `tags`, `match_all_tags`, `source`, `since`, `until` and
-`max_importance`, and returns the memories it deleted. Calling it with no filter
-raises an error, so a mistake cannot wipe the store. Use `clear()` for that.
+`max_importance`, and returns the memories it deleted. Calling it with no
+filter, an empty list of tags or a `max_importance` outside 0.0 to 1.0 raises an
+error instead of deleting more than you meant. To delete everything, use
+`clear()`.
 
 ## Deduplicate
 
@@ -39,6 +41,6 @@ newest, if tied) and takes on the tags of the others.
 
 Similarity is not the same as meaning. "Likes coffee" and "does not like
 coffee" can score close together. The default threshold of 0.97 is strict, and
-texts with different numbers in them are never merged, but look at
-`find_duplicates()` first when the data matters. Nothing is ever deduplicated
-automatically.
+texts whose digits differ ("at 9" and "at 10", "1.5" and "5.1") are never
+merged, but look at `find_duplicates()` first when the data matters. Nothing is
+ever deduplicated automatically.
