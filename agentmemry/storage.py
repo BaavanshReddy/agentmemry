@@ -107,10 +107,11 @@ class MemoryStorage:
     def update(
         self,
         memory_id: str,
-        agent_id: str,
         content: str,
         embedding: bytes,
         metadata: Optional[dict] = None,
+        *,
+        agent_id: str = "default",
         tags: Optional[list[str]] = None,
         source: Optional[str] = None,
         importance: Optional[float] = None,
@@ -140,17 +141,17 @@ class MemoryStorage:
         self._conn.commit()
         return cursor.rowcount > 0
 
-    def set_tags(self, memory_id: str, agent_id: str, tags: list[str]):
+    def set_tags(self, memory_id: str, tags: list[str], *, agent_id: str = "default"):
         self._conn.execute(
             "UPDATE memories SET tags=? WHERE id=? AND agent_id=?",
             (json.dumps(tags), memory_id, agent_id),
         )
         self._conn.commit()
 
-    def delete(self, memory_id: str, agent_id: str) -> bool:
-        return self.delete_many([memory_id], agent_id) > 0
+    def delete(self, memory_id: str, *, agent_id: str = "default") -> bool:
+        return self.delete_many([memory_id], agent_id=agent_id) > 0
 
-    def delete_many(self, memory_ids: list[str], agent_id: str) -> int:
+    def delete_many(self, memory_ids: list[str], *, agent_id: str = "default") -> int:
         """Delete several memories in one transaction. Returns how many existed."""
         with self._conn:
             return sum(
@@ -202,7 +203,7 @@ class MemoryStorage:
         ).fetchall()
         return [self._row_to_dict(r) for r in rows]
 
-    def get_by_id(self, memory_id: str, agent_id: str) -> Optional[dict]:
+    def get_by_id(self, memory_id: str, *, agent_id: str = "default") -> Optional[dict]:
         row = self._conn.execute(
             "SELECT * FROM memories WHERE id=? AND agent_id=?", (memory_id, agent_id)
         ).fetchone()
