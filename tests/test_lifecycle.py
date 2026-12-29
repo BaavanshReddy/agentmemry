@@ -111,10 +111,25 @@ class TestDeduplicate:
         mem.deduplicate()
         assert [m["id"] for m in mem.get_all()] == [important]
 
-    def test_different_numbers_are_different_facts(self, mem):
-        mem.add("standup is at 9")
-        mem.add("standup is at 10")
+    @pytest.mark.parametrize(
+        "one, other",
+        [
+            ("standup is at 9", "standup is at 10"),
+            ("runs on version 1.5", "runs on version 5.1"),
+            ("open from 9 to 5", "open from 5 to 9"),
+            ("the freezer is at -5", "the freezer is at 5"),
+            ("take .5 mg", "take 5 mg"),
+        ],
+    )
+    def test_different_numbers_are_different_facts(self, mem, one, other):
+        mem.add(one)
+        mem.add(other)
         assert mem.find_duplicates(threshold=0.1) == []
+
+    def test_same_numbers_can_be_duplicates(self, mem):
+        mem.add("runs on version 1.5")
+        mem.add("Runs on version 1.5.")
+        assert len(mem.find_duplicates()) == 1
 
     def test_no_chaining(self, mem):
         # "a b c d" ~ "a b c e" ~ "a b f e", but the first and last are not close.
