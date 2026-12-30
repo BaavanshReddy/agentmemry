@@ -10,6 +10,12 @@ All notable changes to AgentMemry are listed here. The format follows
 
 - **Breaking:** AgentMemry now requires Python 3.10 or newer. Python 3.9
   reached end of life in October 2025. If you need 3.9, pin `agentmemry==0.1.1`.
+- `search()` scores all memories in one matrix multiplication and loads the full
+  row only for the results it returns. With 100,000 memories this took 0.40
+  seconds instead of 1.07 on our test machine. Measure your own with
+  `python benchmarks/latency.py`.
+- Searching a database whose memories were embedded with a different model still
+  raises `ValueError`, but the message now says so.
 
 ### Added
 

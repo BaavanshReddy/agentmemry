@@ -8,25 +8,50 @@ from typing import Optional
 
 import numpy as np
 
-from .embeddings import cosine_similarity, from_bytes
 
-
-def recency(created_at: float, half_life_days: float, now: float) -> float:
+def recency(created_at, half_life_days: float, now: float):
     """
     1.0 for a memory made right now, halving every half_life_days.
-    Timestamps in the future count as now.
+    Timestamps in the future count as now. Takes one timestamp or an array.
     """
-    age_days = max(0.0, now - created_at) / 86400
+    age_days = np.maximum(0.0, now - np.asarray(created_at)) / 86400
     return 0.5 ** (age_days / half_life_days)
 
 
-def _rank_score(
-    similarity: float, mem: dict, weight: float, half_life_days: float, now: float
-) -> float:
-    """Blend similarity with recency. Weight 0 leaves similarity unchanged."""
-    if weight == 0:
-        return similarity
-    return (1 - weight) * similarity + weight * recency(mem["created_at"], half_life_days, now)
+def _stack_embeddings(memories: list[dict], dim: int) -> np.ndarray:
+    """Turn the stored blobs into one (N, dim) matrix."""
+    expected = dim * np.dtype(np.float32).itemsize
+    for mem in memories:
+        if len(mem["embedding"]) != expected:
+            raise ValueError(
+                f"memory {mem.get('id')} was embedded with a different model "
+                f"({len(mem['embedding']) // 4} dimensions, the query has {dim})"
+            )
+    blob = b"".join(mem["embedding"] for mem in memories)
+    return np.frombuffer(blob, dtype=np.float32).reshape(len(memories), dim)
+
+
+def _score(
+    query_vector: np.ndarray, memories: list[dict], weight: float, half_life_days: float, now: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Return (vectors, similarities, rank scores), one row per memory.
+
+    A matrix product can give identical rows results that differ in the last
+    bits. Rounding the rank scores turns those back into ties, so memories with
+    the same text keep the order they came in, newest first.
+    """
+    vectors = _stack_embeddings(memories, len(query_vector))
+    similarity = (vectors @ query_vector).astype(np.float64)
+    rank = similarity
+    if weight > 0:
+        age = recency([m["created_at"] for m in memories], half_life_days, now)
+        rank = (1 - weight) * similarity + weight * age
+    return vectors, similarity, np.round(rank, 4)
+
+
+def _result(mem: dict, similarity: float, rank: float) -> dict:
+    return {**mem, "score": float(np.round(similarity, 4)), "rank_score": float(rank)}
 
 
 def _check_recency_options(weight: float, half_life_days: float):
@@ -64,22 +89,14 @@ def search(
     """
     _check_recency_options(recency_weight, half_life_days)
     now = time.time() if now is None else now
+    memories = [m for m in memories if m.get("embedding") is not None]
     if not memories:
         return []
 
-    scored = []
-    for mem in memories:
-        blob = mem.get("embedding")
-        if blob is None:
-            continue
-        vec = from_bytes(blob)
-        score = cosine_similarity(query_vector, vec)
-        if score >= threshold:
-            rank = _rank_score(score, mem, recency_weight, half_life_days, now)
-            scored.append({**mem, "score": round(score, 4), "rank_score": round(rank, 4)})
-
-    scored.sort(key=lambda x: x["rank_score"], reverse=True)
-    return scored[:top_k]
+    _, similarity, rank = _score(query_vector, memories, recency_weight, half_life_days, now)
+    order = np.argsort(-rank, kind="stable")
+    order = order[similarity[order] >= threshold][:top_k]
+    return [_result(memories[i], similarity[i], rank[i]) for i in order]
 
 
 def mmr_search(
@@ -104,38 +121,21 @@ def mmr_search(
     """
     _check_recency_options(recency_weight, half_life_days)
     now = time.time() if now is None else now
+    memories = [m for m in memories if m.get("embedding") is not None]
     if not memories:
         return []
 
-    candidates = []
-    for mem in memories:
-        blob = mem.get("embedding")
-        if blob is None:
-            continue
-        vec = from_bytes(blob)
-        score = cosine_similarity(query_vector, vec)
-        if score >= threshold:
-            rank = _rank_score(score, mem, recency_weight, half_life_days, now)
-            candidates.append((rank, vec, {**mem, "score": round(score, 4), "rank_score": round(rank, 4)}))
-
-    selected = []
-    selected_vecs = []
-
-    while candidates and len(selected) < top_k:
-        mmr_scores = []
-        for rel_score, vec, mem in candidates:
-            if selected_vecs:
-                redundancy = max(
-                    cosine_similarity(vec, sv) for sv in selected_vecs
-                )
-            else:
-                redundancy = 0.0
-            mmr = lambda_param * rel_score - (1 - lambda_param) * redundancy
-            mmr_scores.append(mmr)
-
-        best_idx = int(np.argmax(mmr_scores))
-        _, vec, mem = candidates.pop(best_idx)
-        selected.append(mem)
-        selected_vecs.append(vec)
-
-    return selected
+    vectors, similarity, rank = _score(query_vector, memories, recency_weight, half_life_days, now)
+    picked = []
+    available = similarity >= threshold
+    limit = min(top_k, int(available.sum()))
+    # Highest similarity between each memory and anything picked so far.
+    redundancy = np.zeros(len(memories))
+    while len(picked) < limit:
+        mmr = np.where(available, lambda_param * rank - (1 - lambda_param) * redundancy, -np.inf)
+        best = int(np.argmax(mmr))
+        available[best] = False
+        overlap = np.round(vectors @ vectors[best], 4)  # keeps ties, as in _score
+        redundancy = np.maximum(redundancy, overlap) if picked else overlap
+        picked.append(best)
+    return [_result(memories[i], similarity[i], rank[i]) for i in picked]

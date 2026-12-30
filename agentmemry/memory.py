@@ -149,22 +149,32 @@ class Memory:
             return []
         t = threshold if threshold is not None else self.threshold
 
-        all_memories = self.get_all(
-            tags=tags,
+        candidates = self._storage.get_for_ranking(
+            self.agent_id,
+            tags=normalize_tags(tags),
             match_all_tags=match_all_tags,
             source=source,
-            since=since,
-            until=until,
+            since=to_timestamp(since),
+            until=to_timestamp(until),
             min_importance=min_importance,
         )
-        if not all_memories:
+        if not candidates:
             return []
         query_vec = embed(query, self.model)
 
         ranking = {"recency_weight": recency_weight, "half_life_days": half_life_days}
         if diverse:
-            return mmr_search(query_vec, all_memories, top_k=k, threshold=t, **ranking)
-        return search(query_vec, all_memories, top_k=k, threshold=t, **ranking)
+            ranked = mmr_search(query_vec, candidates, top_k=k, threshold=t, **ranking)
+        else:
+            ranked = search(query_vec, candidates, top_k=k, threshold=t, **ranking)
+
+        # Ranking used a light version of each row; load the winners in full.
+        results = []
+        for hit in ranked:
+            row = self.get_by_id(hit["id"])
+            if row is not None:  # another process may have just deleted it
+                results.append({**row, "score": hit["score"], "rank_score": hit["rank_score"]})
+        return results
 
     def get_context(
         self,
