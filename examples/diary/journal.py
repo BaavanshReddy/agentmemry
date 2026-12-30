@@ -39,7 +39,7 @@ class Diary:
 
     def __init__(self, folder: str, vault=None, model=None):
         self.folder = Path(folder)
-        self.folder.mkdir(parents=True, exist_ok=True)
+        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         path = self.folder / "entries.db"
         self.entries = Memory(agent_id="diary", db_path=str(path))
         os.chmod(path, 0o600)

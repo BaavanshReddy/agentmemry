@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("cryptography")
 sys.path.insert(0, str(Path(__file__).parent.parent / "examples"))
 
+from diary import cli  # noqa: E402
 from diary import vault as vault_module  # noqa: E402
 from diary.journal import Diary  # noqa: E402
 from diary.vault import Vault  # noqa: E402
@@ -58,6 +59,14 @@ class TestTiers:
         assert [e["content"] for e in locked.recent()] == ["bought plums"]
         assert [e["content"] for e in locked.find("plums")] == ["bought plums"]
         assert len(diary.recent()) == 2
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX permissions")
+    def test_new_folder_is_only_readable_by_the_owner(self, tmp_path):
+        Diary(tmp_path / "from-code").close()
+        cli.main(["--folder", str(tmp_path / "from-command"), "list"])
+        for name in ("from-code", "from-command"):
+            assert (tmp_path / name).stat().st_mode & 0o077 == 0
+            assert (tmp_path / name / "entries.db").stat().st_mode & 0o077 == 0
 
     def test_private_needs_an_unlocked_vault(self, folder):
         with pytest.raises(ValueError, match="unlock"):
@@ -132,8 +141,6 @@ class TestCommands:
     def diary_command(self, folder, monkeypatch, capsys):
         import io
 
-        from diary import cli
-
         # Port 1 refuses connections, so this also covers "Ollama is not running".
         monkeypatch.setattr(cli, "LocalModel", lambda model: cli_model("http://127.0.0.1:1"))
         monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "pw")
@@ -164,8 +171,6 @@ class TestCommands:
         assert "a secret" not in diary_command("list", "--vault")[1]
 
     def test_wrong_passphrase_message(self, diary_command, monkeypatch):
-        from diary import cli
-
         diary_command("write", "--private", typed="a secret")
         monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "other")
         code, output = diary_command("list", "--vault")
