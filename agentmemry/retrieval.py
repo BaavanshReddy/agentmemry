@@ -34,18 +34,24 @@ def _stack_embeddings(memories: list[dict], dim: int) -> np.ndarray:
 def _score(
     query_vector: np.ndarray, memories: list[dict], weight: float, half_life_days: float, now: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return (vectors, similarities, rank scores), one row per memory."""
+    """
+    Return (vectors, similarities, rank scores), one row per memory.
+
+    A matrix product can give identical rows results that differ in the last
+    bits. Rounding the rank scores turns those back into ties, so memories with
+    the same text keep the order they came in, newest first.
+    """
     vectors = _stack_embeddings(memories, len(query_vector))
     similarity = (vectors @ query_vector).astype(np.float64)
     rank = similarity
     if weight > 0:
         age = recency([m["created_at"] for m in memories], half_life_days, now)
         rank = (1 - weight) * similarity + weight * age
-    return vectors, similarity, rank
+    return vectors, similarity, np.round(rank, 4)
 
 
 def _result(mem: dict, similarity: float, rank: float) -> dict:
-    return {**mem, "score": round(float(similarity), 4), "rank_score": round(float(rank), 4)}
+    return {**mem, "score": float(np.round(similarity, 4)), "rank_score": float(rank)}
 
 
 def _check_recency_options(weight: float, half_life_days: float):
@@ -129,7 +135,7 @@ def mmr_search(
         mmr = np.where(available, lambda_param * rank - (1 - lambda_param) * redundancy, -np.inf)
         best = int(np.argmax(mmr))
         available[best] = False
-        overlap = vectors @ vectors[best]
+        overlap = np.round(vectors @ vectors[best], 4)  # keeps ties, as in _score
         redundancy = np.maximum(redundancy, overlap) if picked else overlap
         picked.append(best)
     return [_result(memories[i], similarity[i], rank[i]) for i in picked]
