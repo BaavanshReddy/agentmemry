@@ -27,6 +27,8 @@ on macOS and Linux, `where agentmemry-mcp` on Windows).
 
 Memories go in `~/.agentmemry/memory.db`. Use `--db PATH` for another file. Two
 clients pointed at the same file and `--agent-id` share their memories.
+If the folder does not exist yet, it is created so that only your user account
+can read it.
 
 ## Tools
 

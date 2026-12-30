@@ -99,7 +99,7 @@ def main(argv=None) -> int:
         return 1
 
     path = Path(args.db).expanduser()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)  # memories are private
     with Memory(agent_id=args.agent_id, db_path=str(path)) as memory:
         build_server(memory).run("stdio")
     return 0

@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,7 +10,7 @@ pytest.importorskip("mcp")
 
 from mcp import Client, StdioServerParameters  # noqa: E402
 
-from agentmemry import Memory  # noqa: E402
+from agentmemry import Memory, mcp_server  # noqa: E402
 from agentmemry.mcp_server import build_server  # noqa: E402
 
 
@@ -72,6 +73,13 @@ def test_bad_importance_is_an_error_and_saves_nothing(mem):
     (result,) = call(mem, ("remember", {"content": "x", "importance": 5}))
     assert result.is_error
     assert mem.get_all() == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX permissions")
+def test_new_folder_is_only_readable_by_the_owner(tmp_path, monkeypatch):
+    monkeypatch.setattr(mcp_server, "build_server", lambda memory: SimpleNamespace(run=lambda transport: None))
+    assert mcp_server.main(["--db", str(tmp_path / "new" / "m.db")]) == 0
+    assert (tmp_path / "new").stat().st_mode & 0o077 == 0
 
 
 def test_runs_as_a_command_over_stdio(tmp_path):
