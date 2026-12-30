@@ -31,6 +31,10 @@ All notable changes to AgentMemry are listed here. The format follows
 
 - `get_by_id()`, `update()` and `delete()` now only reach the agent's own
   memories. Before, any agent sharing the file could use another agent's ids.
+- `search(top_k=0)` returns nothing instead of falling back to the default
+  number of results, and a negative `top_k` raises `ValueError`.
+- `search(diverse=True)` respects `threshold`. Before, it could return memories
+  that had little to do with the query.
 
 ## [0.1.1] - 2026-09-23
 

@@ -37,10 +37,11 @@ def _score(
     """Return (vectors, similarities, rank scores), one row per memory."""
     vectors = _stack_embeddings(memories, len(query_vector))
     similarity = (vectors @ query_vector).astype(np.float64)
-    if weight == 0:
-        return vectors, similarity, similarity
-    age = recency([m["created_at"] for m in memories], half_life_days, now)
-    return vectors, similarity, (1 - weight) * similarity + weight * age
+    rank = similarity
+    if weight > 0:
+        age = recency([m["created_at"] for m in memories], half_life_days, now)
+        rank = (1 - weight) * similarity + weight * age
+    return vectors, similarity, rank
 
 
 def _result(mem: dict, similarity: float, rank: float) -> dict:
@@ -97,6 +98,7 @@ def mmr_search(
     memories: list[dict],
     top_k: int = 5,
     lambda_param: float = 0.5,
+    threshold: float = 0.0,
     recency_weight: float = 0.0,
     half_life_days: float = 30.0,
     now: Optional[float] = None,
@@ -108,7 +110,8 @@ def mmr_search(
     lambda_param=1.0  → pure relevance (same as search())
     lambda_param=0.0  → pure diversity
 
-    The recency options work as in search() and adjust the relevance side.
+    The threshold drops weak matches before anything is picked. The recency
+    options work as in search() and adjust the relevance side.
     """
     _check_recency_options(recency_weight, half_life_days)
     now = time.time() if now is None else now
@@ -118,10 +121,11 @@ def mmr_search(
 
     vectors, similarity, rank = _score(query_vector, memories, recency_weight, half_life_days, now)
     picked = []
-    available = np.ones(len(memories), dtype=bool)
+    available = similarity >= threshold
+    limit = min(top_k, int(available.sum()))
     # Highest similarity between each memory and anything picked so far.
     redundancy = np.zeros(len(memories))
-    while len(picked) < min(top_k, len(memories)):
+    while len(picked) < limit:
         mmr = np.where(available, lambda_param * rank - (1 - lambda_param) * redundancy, -np.inf)
         best = int(np.argmax(mmr))
         available[best] = False
