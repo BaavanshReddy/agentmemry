@@ -83,6 +83,18 @@ class TestUpdateFile:
         assert data.count(b"\n") == data.count(b"\r\n")
         assert update_file(path, render([note("a")], [])) is False
 
+    def test_mixed_line_endings_outside_the_section_are_kept(self, tmp_path):
+        path = tmp_path / "AGENTS.md"
+        path.write_bytes(b"unix\nwindows\r\n")
+        update_file(path, render([note("a")], []))
+        with path.open("ab") as file:
+            file.write(b"more unix\n")
+        update_file(path, render([note("b")], []))
+        data = path.read_bytes()
+        assert data.startswith(b"unix\nwindows\r\n") and data.endswith(b"more unix\n")
+        assert b"- b\r\n" in data and b"- a\r\n" not in data
+        assert update_file(path, render([note("b")], [])) is False
+
 
 class TestGit:
     def test_commits_newest_first_without_context_updates(self, repo):
