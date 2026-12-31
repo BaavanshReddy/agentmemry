@@ -22,6 +22,13 @@ def note(content, importance=0.5, created_at=0):
     return {"content": content, "importance": importance, "created_at": created_at}
 
 
+def link(path, target):
+    try:
+        path.symlink_to(target)
+    except OSError:
+        pytest.skip("this system does not allow symbolic links")
+
+
 @pytest.fixture
 def repo(tmp_path):
     def git(*args):
@@ -206,3 +213,23 @@ class TestCommand:
         code, output = agentmemry("context", "--file", str(outside))
         assert code == 1 and "outside" in output
         assert not outside.exists()
+
+    def test_link_to_a_file_outside_the_repo_is_refused(self, agentmemry, repo, tmp_path_factory):
+        outside = tmp_path_factory.mktemp("other") / "shared.md"
+        outside.write_text("mine")
+        link(repo[0] / "AGENTS.md", outside)
+        code, output = agentmemry("context")
+        assert code == 1 and "outside" in output
+        assert outside.read_text() == "mine"
+
+    def test_link_inside_the_repo_does_not_go_stale(self, agentmemry, repo):
+        folder, commit = repo
+        (folder / "rules.md").write_text("# Rules")
+        link(folder / "AGENTS.md", folder / "rules.md")
+        commit("b.txt", "add the rules")
+        assert agentmemry("context") == (0, "Updated rules.md.\n")
+        assert (folder / "AGENTS.md").is_symlink()
+        subprocess.run(["git", "add", "-A"], cwd=folder, check=True)
+        identity = ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, "commit", "-qm", "context"], cwd=folder, check=True)
+        assert agentmemry("context", "--check")[0] == 0

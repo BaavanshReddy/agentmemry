@@ -75,7 +75,8 @@ def run(args) -> int:
             print(f"Deleted: {matches[0]['content']}")
             return 0
 
-    path = Path(args.file).resolve() if args.file else pick_file(repo)
+    # Follow links first: the real file is what gets written and committed.
+    path = (Path(args.file) if args.file else pick_file(repo)).resolve()
     if not path.is_relative_to(repo):
         raise ContextError(f"{path} is outside this repo")
     changed = update_file(path, render(notes, recent_commits(repo, args.commits, path)), check=args.check)
