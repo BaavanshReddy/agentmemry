@@ -5,6 +5,7 @@ cli.py: the `agentmemry` command. Keeps project notes and the AI context file.
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -23,13 +24,15 @@ AGENT_ID = "project"
 
 
 def notes_path(repo: Path) -> Path:
-    """Where a repo's notes live. The folder tells git to ignore it."""
-    folder = repo / ".agentmemry"
-    folder.mkdir(exist_ok=True)
+    return repo / ".agentmemry" / "project.db"
+
+
+def prepare_folder(folder: Path):
+    """Create the notes folder, readable only by the owner and ignored by git."""
+    folder.mkdir(mode=0o700, exist_ok=True)
     ignore = folder / ".gitignore"
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
-    return folder / "project.db"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,7 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run(args) -> int:
     repo = find_repo(Path.cwd()).resolve()
-    with Memory(agent_id=AGENT_ID, db_path=str(notes_path(repo))) as memory:
+    database = notes_path(repo)
+    if args.command == "context" and args.check and not database.exists():
+        return update_context(repo, [], args)  # --check must not create anything
+
+    prepare_folder(database.parent)
+    with Memory(agent_id=AGENT_ID, db_path=str(database)) as memory:
         if args.command == "note":
             if not args.text.strip():
                 raise ValueError("the note is empty")
@@ -76,7 +84,10 @@ def run(args) -> int:
             memory.delete(matches[0]["id"])
             print(f"Deleted: {matches[0]['content']}")
             return 0
+    return update_context(repo, notes, args)
 
+
+def update_context(repo: Path, notes: list[dict], args) -> int:
     # Follow links first: the real file is what gets written and committed.
     path = (Path(args.file) if args.file else pick_file(repo)).resolve()
     if not path.is_relative_to(repo):
@@ -94,7 +105,7 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return run(args)
-    except (ContextError, ValueError, ImportError, OSError) as error:
+    except (ContextError, ValueError, ImportError, OSError, sqlite3.Error) as error:
         print(f"agentmemry: {error}", file=sys.stderr)
         return 1
 

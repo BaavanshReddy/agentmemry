@@ -1,5 +1,6 @@
 """Tests for keeping AGENTS.md or CLAUDE.md up to date."""
 
+import os
 import subprocess
 
 import pytest
@@ -200,6 +201,27 @@ class TestCommand:
         agentmemry("note", "x")
         status = subprocess.run(["git", "status", "--porcelain"], cwd=repo[0], capture_output=True, text=True)
         assert status.stdout == ""
+
+    def test_check_creates_nothing(self, agentmemry, repo):
+        before = sorted(p.name for p in repo[0].iterdir())
+        assert agentmemry("context", "--check") == (1, "AGENTS.md is out of date.\n")
+        assert sorted(p.name for p in repo[0].iterdir()) == before
+
+    def test_check_sees_notes(self, agentmemry):
+        agentmemry("context")
+        assert agentmemry("context", "--check")[0] == 0
+        agentmemry("note", "new fact")
+        assert agentmemry("context", "--check")[0] == 1
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows has no such permission bits")
+    def test_notes_folder_is_only_readable_by_the_owner(self, agentmemry, repo):
+        agentmemry("note", "x")
+        assert (repo[0] / ".agentmemry").stat().st_mode & 0o077 == 0
+
+    def test_broken_notes_database_gives_a_message(self, agentmemry, repo):
+        agentmemry("note", "x")
+        (repo[0] / ".agentmemry" / "project.db").write_bytes(b"not a database" * 100)
+        assert agentmemry("notes") == (1, "agentmemry: file is not a database\n")
 
     def test_forget(self, agentmemry):
         note_id = agentmemry("note", "temporary")[1].split()[1].rstrip(".")
