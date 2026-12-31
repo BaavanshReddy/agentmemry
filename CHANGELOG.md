@@ -51,7 +51,7 @@ All notable changes to AgentMemry are listed here. The format follows
 - `search(diverse=True)` respects `threshold`. Before, it could return memories
   that had little to do with the query.
 
-## [0.1.1] - 2026-09-23
+## [0.1.1] - 2026-05-25
 
 ### Changed
 
