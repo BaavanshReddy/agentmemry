@@ -120,7 +120,7 @@ class Memory:
 
         Args:
             query:      Natural-language query string.
-            top_k:      Override the default number of results.
+            top_k:      Override the default limit. Zero returns no results.
             threshold:  Override the default minimum similarity score.
             diverse:    If True, use Maximal Marginal Relevance to
                         return a more varied set of results.
