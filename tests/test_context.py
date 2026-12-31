@@ -208,6 +208,11 @@ class TestCommand:
         assert agentmemry("notes")[1] == ""
         assert agentmemry("forget", note_id)[0] == 1
 
+    def test_forget_with_an_empty_id_deletes_nothing(self, agentmemry):
+        agentmemry("note", "the only note")
+        assert agentmemry("forget", "") == (1, "agentmemry: the id is empty\n")
+        assert "the only note" in agentmemry("notes")[1]
+
     def test_file_outside_the_repo_is_refused(self, agentmemry, tmp_path_factory):
         outside = tmp_path_factory.mktemp("other") / "AGENTS.md"
         code, output = agentmemry("context", "--file", str(outside))

@@ -68,6 +68,8 @@ def run(args) -> int:
                 print(f"{note['id'][:8]}  {note['importance']:.1f}  {note['content']}")
             return 0
         if args.command == "forget":
+            if not args.id.strip():
+                raise ValueError("the id is empty")  # it would match every note
             matches = [n for n in notes if n["id"].startswith(args.id)]
             if len(matches) != 1:
                 raise ValueError(f"{len(matches)} notes have an id starting with {args.id!r}; need exactly one")
