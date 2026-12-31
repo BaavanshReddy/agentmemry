@@ -33,12 +33,18 @@ dependencies = [
 diary = [
     "cryptography>=42.0",
 ]
+mcp = [
+    "mcp>=2.0,<3",
+]
 dev = [
-    "agentmemry[diary]",
+    "agentmemry[diary,mcp]",
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "ruff>=0.6",
 ]
+
+[project.scripts]
+agentmemry-mcp = "agentmemry.mcp_server:main"
 
 [project.urls]
 Homepage = "https://github.com/BaavanshReddy/agentmemry"
