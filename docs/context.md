@@ -12,7 +12,8 @@ agentmemry context
 ```
 
 `context` writes your notes (most important first) and the ten newest commits
-between two marker comments:
+between two marker comments. Merge commits, and commits that only touch the
+context file, are left out:
 
 ```markdown
 <!-- agentmemry:start -->
@@ -23,6 +24,8 @@ between two marker comments:
 
 Everything outside the markers is left as it is. It updates `AGENTS.md` if there
 is one, otherwise `CLAUDE.md`, and creates `AGENTS.md` if the repo has neither.
+If that file is a link, the file it points to is updated, as long as it is in
+the same repo.
 
 | Command | What it does |
 |---|---|
@@ -32,18 +35,28 @@ is one, otherwise `CLAUDE.md`, and creates `AGENTS.md` if the repo has neither.
 | `agentmemry context` | Update the file. `--file` picks another file, `--commits N` changes how many commits are listed. |
 | `agentmemry context --check` | Change nothing; exit with status 1 if the file is out of date |
 
-`--check` needs the notes, which are not in git, so it suits a local pre-commit
-hook better than CI.
+`--check` needs the notes, which are not in git, so it does not work in CI. It
+can work in a local pre-commit hook, but only without the list of commits: each
+new commit makes that list out of date, so the hook would stop every commit.
+Leave the list out in both places:
+
+```bash
+agentmemry context --commits 0           # when you update the file
+agentmemry context --commits 0 --check   # in .git/hooks/pre-commit
+```
 
 ## Good to know
 
-- Notes are stored in `.agentmemry/project.db` in the repo, and git ignores that
-  folder. Once you run `context`, their text is in the context file, and
+- Saving the first note downloads the embedding model (about 80 MB).
+- Notes are stored in `.agentmemry/project.db` in the repo. The command creates
+  that folder so that git ignores it and only your user account can read it.
+  Once you run `context`, their text is in the context file, and
   **committing that file publishes them**. Do not put secrets in notes.
 - Commit subjects can come from other people. They are flattened to one line and
   labelled as background, but an agent still reads them, so look at the diff
   before committing in a repo that takes outside contributions.
-- To let an agent search the same notes over MCP, start the server with
+- To let an agent search the same notes over MCP, save one note first, so that
+  the folder exists and git ignores it. Then start the server with
   `agentmemry-mcp --db /path/to/repo/.agentmemry/project.db --agent-id project`.
   Memories an agent saves there reach the context file only if they are tagged
   `context`.

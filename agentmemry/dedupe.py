@@ -10,7 +10,11 @@ from .embeddings import from_bytes
 
 
 def _numbers(text: str) -> list[str]:
-    return sorted(re.findall(r"\d+", text))
+    """
+    The numbers in a text, in order, so that 1.5 and 5.1 stay different.
+    A leading minus sign or decimal point is part of the number.
+    """
+    return re.findall(r"-?\.?\d+", text)
 
 
 def group_duplicates(memories: list[dict], threshold: float) -> list[list[dict]]:

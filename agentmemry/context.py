@@ -23,7 +23,10 @@ class ContextError(Exception):
 
 def _git(repo: Path, *args: str) -> str:
     try:
-        done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8")
+        # Old commits can hold bytes that are not UTF-8. Show them as a placeholder.
+        done = subprocess.run(
+            ["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace"
+        )
     except FileNotFoundError as error:
         raise ContextError("git is not installed") from error
     if done.returncode != 0:
@@ -56,10 +59,10 @@ def recent_commits(repo: Path, count: int, ignore: Path) -> list[str]:
     except ContextError:
         return []  # no commits yet
     exclude = f":(exclude,literal){ignore.relative_to(repo).as_posix()}"
-    log = _git(
-        repo, "log", f"-{count}", "--no-merges", "--date=short", "--format=%ad %s", "--", ".", exclude
-    )
-    return log.splitlines()
+    # The user's git settings could otherwise change what this prints.
+    fixed = ["--encoding=UTF-8", "--no-show-signature", "--date=short", "--format=%ad %s", "-z"]
+    log = _git(repo, "log", f"-{count}", "--no-merges", *fixed, "--", ".", exclude)
+    return [line for line in log.split("\0") if line]
 
 
 def _one_line(text: str) -> str:
@@ -83,11 +86,16 @@ def render(notes: list[dict], commits: list[str]) -> str:
 
 
 def merge(existing: str, section: str) -> str:
-    """Put the section into the file's text, replacing the old one if present."""
+    """
+    Put the section into the file's text, replacing the old one if present. It
+    takes the file's line endings; the text around it is not touched.
+    """
+    newline = "\r\n" if "\r\n" in existing else "\n"
+    section = section.replace("\n", newline)
     starts, ends = existing.count(START), existing.count(END)
     if starts == ends == 0:
-        before = existing.rstrip("\n")
-        return f"{before}\n\n{section}\n" if before else f"{section}\n"
+        before = existing.rstrip("\r\n")
+        return f"{before}{newline * 2}{section}{newline}" if before else f"{section}{newline}"
     if starts != 1 or ends != 1 or existing.index(START) > existing.index(END):
         raise ContextError(f"the {START} and {END} markers are damaged; fix or remove them and try again")
     head, rest = existing.split(START)
@@ -97,12 +105,9 @@ def merge(existing: str, section: str) -> str:
 def update_file(path: Path, section: str, check: bool = False) -> bool:
     """Write the section if it changed. Returns True if the file was out of date."""
     old: Optional[bytes] = path.read_bytes() if path.exists() else None
-    text = (old or b"").decode("utf-8")
-    windows = "\r\n" in text
-    new = merge(text.replace("\r\n", "\n"), section)
-    data = (new.replace("\n", "\r\n") if windows else new).encode("utf-8")
-    if data == old:
+    new = merge((old or b"").decode("utf-8"), section).encode("utf-8")
+    if new == old:
         return False
     if not check:
-        path.write_bytes(data)
+        path.write_bytes(new)
     return True

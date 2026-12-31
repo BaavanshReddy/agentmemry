@@ -23,12 +23,12 @@ ruff check .
 pytest
 ```
 
-`tests/test_memory.py` uses the real embedding model and downloads it (about
-80 MB) the first time. Everything else uses a small fake embedder and runs
-offline:
+`tests/test_memory.py` and `tests/test_real_model.py` use the real embedding
+model and download it (about 80 MB) the first time. Everything else uses a small
+fake embedder and runs offline:
 
 ```bash
-pytest --ignore tests/test_memory.py
+pytest --ignore tests/test_memory.py --ignore tests/test_real_model.py
 ```
 
 New tests should use the `fake_embed` fixture from `tests/conftest.py` unless
