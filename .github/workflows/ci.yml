@@ -43,3 +43,33 @@ jobs:
           key: hf-models-all-MiniLM-L6-v2
       - name: Run tests
         run: pytest -v
+
+  # What a user gets: the built wheel, alone, in an empty environment.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Build the package
+        run: |
+          pip install build twine
+          python -m build
+          twine check --strict dist/*
+      - name: Install the wheel in a new environment
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install torch --index-url https://download.pytorch.org/whl/cpu
+          "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl
+          "$RUNNER_TEMP/clean/bin/pip" install --no-deps --target "$RUNNER_TEMP/old" agentmemry==0.1.1
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-all-MiniLM-L6-v2
+      - name: Write a database with 0.1.1, then use and upgrade it with the wheel
+        run: |
+          cd "$RUNNER_TEMP"
+          PYTHONPATH=old clean/bin/python "$GITHUB_WORKSPACE/tests/check_release.py" old .
+          clean/bin/python "$GITHUB_WORKSPACE/tests/check_release.py" new .
