@@ -20,6 +20,7 @@ import time
 import uuid
 
 from agentmemry.embeddings import embed, to_bytes
+from agentmemry.fields import to_timestamp
 from agentmemry.retrieval import search
 
 try:
@@ -80,7 +81,7 @@ class Vault:
         entry = {
             "content": content,
             "tags": list(tags),
-            "created_at": time.time() if created_at is None else created_at,
+            "created_at": time.time() if created_at is None else to_timestamp(created_at),
             "embedding": base64.b64encode(to_bytes(embed(content))).decode("ascii"),
         }
         # Fernet records the time of encryption in the clear. Zero hides it.
@@ -91,6 +92,7 @@ class Vault:
 
     def get_all(self, since=None, until=None) -> list[dict]:
         """Decrypt and return entries, newest first."""
+        since, until = to_timestamp(since), to_timestamp(until)
         entries = []
         for entry_id, token in self._conn.execute("SELECT id, token FROM entries"):
             entry = json.loads(self._fernet.decrypt(token))

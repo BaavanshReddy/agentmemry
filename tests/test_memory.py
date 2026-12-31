@@ -1,5 +1,5 @@
 """
-test_memory.py — Core tests for AgentMemry.
+test_memory.py: Core tests for AgentMemry.
 
 Run with:
     pytest tests/ -v

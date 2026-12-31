@@ -1,5 +1,5 @@
 """
-basic_usage.py — Quickstart example for AgentMemry.
+basic_usage.py: Quickstart example for AgentMemry.
 
 Run with:
     python examples/basic_usage.py
