@@ -9,6 +9,7 @@ import pytest
 pytest.importorskip("mcp")
 
 from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp.client.stdio import stdio_client  # noqa: E402
 
 from agentmemry import Memory, mcp_server  # noqa: E402
 from agentmemry.mcp_server import build_server  # noqa: E402
@@ -91,7 +92,7 @@ def test_runs_as_a_command_over_stdio(tmp_path):
             command=sys.executable,
             args=["-c", "from agentmemry.mcp_server import main; main()", "--db", str(tmp_path / "sub" / "m.db")],
         )
-        async with Client(server) as client:
+        async with Client(stdio_client(server)) as client:
             tools = await client.list_tools()
             listed = await client.call_tool("list_recent", {})
         return {t.name for t in tools.tools}, listed.structured_content
