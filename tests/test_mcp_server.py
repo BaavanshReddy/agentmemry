@@ -69,9 +69,12 @@ def test_update_keeps_other_fields_and_forget_deletes(mem):
     assert (first["result"], second["result"]) == ("Deleted.", "No memory has that id.")
 
 
-def test_bad_importance_is_an_error_and_saves_nothing(mem):
-    (result,) = call(mem, ("remember", {"content": "x", "importance": 5}))
-    assert result.is_error
+def test_bad_values_save_nothing_and_say_what_was_wrong(mem):
+    importance, limit = call(
+        mem, ("remember", {"content": "x", "importance": 5}), ("recall", {"query": "x", "limit": -1})
+    )
+    assert importance.is_error and "between 0.0 and 1.0" in importance.content[0].text
+    assert limit.is_error and "non-negative" in limit.content[0].text
     assert mem.get_all() == []
 
 
