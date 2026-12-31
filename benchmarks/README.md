@@ -1,8 +1,9 @@
 # Benchmarks
 
-Measured on December 22, 2026 on a GitHub Actions `ubuntu-latest` runner with
-Python 3.12 ([full log](https://github.com/BaavanshReddy/agentmemry/actions/runs/51144257193)).
-Your numbers will differ.
+Measured on December 30, 2026 on a GitHub Actions `ubuntu-latest` runner with
+Python 3.12 ([full log](https://github.com/BaavanshReddy/agentmemry/actions/runs/52866226692)).
+Your numbers will differ. Run the two scripts below from a checkout to get them;
+the "Benchmark" workflow runs both on GitHub.
 
 ## Speed
 
@@ -11,9 +12,9 @@ runs. This leaves out the time the embedding model needs for the text or query.
 
 | memories | add | search | search, diverse | file size |
 |---|---|---|---|---|
-| 1,000 | 0.9 / 1.4 | 2.6 / 2.9 | 2.8 / 2.8 | 2 MB |
-| 10,000 | 0.9 / 1.6 | 64.9 / 82.6 | 65.9 / 67.3 | 21 MB |
-| 100,000 | 1.0 / 1.4 | 687.0 / 693.0 | 699.5 / 741.1 | 209 MB |
+| 1,000 | 1.0 / 1.1 | 2.7 / 2.9 | 2.9 / 2.9 | 2 MB |
+| 10,000 | 1.0 / 1.1 | 65.3 / 71.3 | 65.3 / 72.0 | 21 MB |
+| 100,000 | 0.9 / 1.1 | 678.6 / 697.8 | 692.8 / 715.8 | 209 MB |
 
 Search compares the query with every memory, so time grows with the size of the
 store. Up to about 10,000 memories that is quick. At 100,000 it takes most of a
