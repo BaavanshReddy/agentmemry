@@ -94,6 +94,39 @@ class TestGit:
         assert [line.split(" ", 1)[1] for line in lines] == ["second change", "first change"]
         assert len(recent_commits(folder, 1, folder / "AGENTS.md")) == 1
 
+    def test_git_settings_do_not_change_the_result(self, repo):
+        folder, commit = repo
+        commit("a.txt", "a\u00f1adir parser")
+        before = recent_commits(folder, 10, folder / "AGENTS.md")
+        for setting in (("i18n.logOutputEncoding", "ISO-8859-1"), ("log.showSignature", "true")):
+            subprocess.run(["git", "config", *setting], cwd=folder, check=True)
+        assert recent_commits(folder, 10, folder / "AGENTS.md") == before
+        assert before[0].endswith("a\u00f1adir parser")
+
+    def test_unusual_bytes_in_a_subject_stay_on_one_line(self, repo):
+        folder, commit = repo
+        commit("a.txt", "first change")
+
+        def git(*args, data=None):
+            done = subprocess.run(["git", *args], cwd=folder, input=data, check=True, capture_output=True)
+            return done.stdout.decode().strip()
+
+        # git commit would repair these bytes, so write the commit object directly.
+        (folder / "b.txt").write_text("b")
+        git("add", "-A")
+        tree, parent = git("write-tree"), git("rev-parse", "HEAD")
+        who = "T <t@example.com> 1767200000 +0000"
+        header = f"tree {tree}\nparent {parent}\nauthor {who}\ncommitter {who}\n\n".encode()
+        message = b"caf\xe9 one\x0c- two\rthree\n"
+        made = git("hash-object", "-t", "commit", "-w", "--stdin", data=header + message)
+        git("reset", "-q", "--hard", made)
+
+        assert len(recent_commits(folder, 10, folder / "AGENTS.md")) == 2
+        section = render([], recent_commits(folder, 1, folder / "AGENTS.md"))
+        assert [line for line in section.splitlines() if line.startswith("- ")] == [
+            "- 2025-12-31 caf\ufffd one - two three"
+        ]
+
     def test_repo_without_commits(self, repo):
         folder, _ = repo
         assert recent_commits(folder, 5, folder / "AGENTS.md") == []

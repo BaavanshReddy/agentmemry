@@ -23,7 +23,10 @@ class ContextError(Exception):
 
 def _git(repo: Path, *args: str) -> str:
     try:
-        done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8")
+        # Old commits can hold bytes that are not UTF-8. Show them as a placeholder.
+        done = subprocess.run(
+            ["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace"
+        )
     except FileNotFoundError as error:
         raise ContextError("git is not installed") from error
     if done.returncode != 0:
@@ -56,10 +59,10 @@ def recent_commits(repo: Path, count: int, ignore: Path) -> list[str]:
     except ContextError:
         return []  # no commits yet
     exclude = f":(exclude,literal){ignore.relative_to(repo).as_posix()}"
-    log = _git(
-        repo, "log", f"-{count}", "--no-merges", "--date=short", "--format=%ad %s", "--", ".", exclude
-    )
-    return log.splitlines()
+    # The user's git settings could otherwise change what this prints.
+    fixed = ["--encoding=UTF-8", "--no-show-signature", "--date=short", "--format=%ad %s", "-z"]
+    log = _git(repo, "log", f"-{count}", "--no-merges", *fixed, "--", ".", exclude)
+    return [line for line in log.split("\0") if line]
 
 
 def _one_line(text: str) -> str:
