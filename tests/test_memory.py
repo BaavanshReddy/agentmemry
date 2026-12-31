@@ -5,7 +5,9 @@ Run with:
     pytest tests/ -v
 """
 
+import asyncio
 import os
+import sys
 
 import pytest
 
@@ -128,3 +130,27 @@ class TestStats:
         assert "total_memories" in s
         assert "db_path" in s
         assert "model" in s
+
+
+class TestMCPCommand:
+    def test_remember_and_recall_over_stdio(self, tmp_path):
+        """The model loads inside the server; that must not disturb its output."""
+        pytest.importorskip("mcp")
+        from mcp import Client, StdioServerParameters
+        from mcp.client.stdio import stdio_client
+
+        server = StdioServerParameters(
+            command=sys.executable,
+            args=["-c", "from agentmemry.mcp_server import main; main()", "--db", str(tmp_path / "m.db")],
+        )
+
+        async def session():
+            async with Client(stdio_client(server)) as client:
+                for fact in ("Database is PostgreSQL", "The user prefers dark mode"):
+                    saved = await client.call_tool("remember", {"content": fact})
+                    assert not saved.is_error, saved.content
+                found = await client.call_tool("recall", {"query": "what database are we using?"})
+            assert not found.is_error, found.content
+            return found.structured_content["result"]
+
+        assert asyncio.run(session())[0]["content"] == "Database is PostgreSQL"

@@ -25,8 +25,18 @@ your client's own documentation for where it goes:
 If the client cannot find the command, use its full path (`which agentmemry-mcp`
 on macOS and Linux, `where agentmemry-mcp` on Windows).
 
+The first `remember`, or the first `recall` with something to search, downloads
+the embedding model (about 80 MB). If your client gives up before that finishes,
+run this once and try again:
+
+```bash
+python -c "from agentmemry.embeddings import embed; embed('hello')"
+```
+
 Memories go in `~/.agentmemry/memory.db`. Use `--db PATH` for another file. Two
 clients pointed at the same file and `--agent-id` share their memories.
+If the folder does not exist yet, it is created so that only your user account
+can read it.
 
 ## Tools
 

@@ -1,8 +1,4 @@
-"""
-embeddings.py: local embedding model wrapper.
-Uses sentence-transformers, so no API key is required. The model is
-downloaded once on first use and runs offline after that.
-"""
+"""Load sentence-transformer weights on demand and encode text locally."""
 
 from typing import Union
 

@@ -4,7 +4,6 @@ cli.py: command line for the diary. See README.md in this folder.
 
 import argparse
 import getpass
-import os
 import sys
 from pathlib import Path
 
@@ -67,9 +66,7 @@ def show_entry(entry: dict):
 
 def run(args):
     folder = Path(args.folder)
-    if not folder.exists():
-        folder.mkdir(parents=True)
-        os.chmod(folder, 0o700)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     private = getattr(args, "private", False)
     if private and args.text:

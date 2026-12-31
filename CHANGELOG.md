@@ -10,8 +10,12 @@ All notable changes to AgentMemry are listed here. The format follows
 
 - **Breaking:** AgentMemry now requires Python 3.10 or newer. Python 3.9
   reached end of life in October 2025. If you need 3.9, pin `agentmemry==0.1.1`.
-- `search()` is faster on large stores: it scores all memories in one matrix
-  operation and loads full rows only for the results.
+- `search()` scores all memories in one matrix multiplication and loads the full
+  row only for the results it returns. With 100,000 memories this took 0.40
+  seconds instead of 1.07 on our test machine. Measure your own with
+  `python benchmarks/latency.py`.
+- Searching a database whose memories were embedded with a different model still
+  raises `ValueError`, but the message now says so.
 
 ### Added
 
@@ -41,6 +45,10 @@ All notable changes to AgentMemry are listed here. The format follows
 
 - `get_by_id()`, `update()` and `delete()` now only reach the agent's own
   memories. Before, any agent sharing the file could use another agent's ids.
+- `search(top_k=0)` returns nothing instead of falling back to the default
+  number of results, and a negative `top_k` raises `ValueError`.
+- `search(diverse=True)` respects `threshold`. Before, it could return memories
+  that had little to do with the query.
 
 ## [0.1.1] - 2026-09-23
 

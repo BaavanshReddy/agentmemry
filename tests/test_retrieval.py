@@ -141,6 +141,25 @@ class TestMatrixScoring:
             picked.append(best)
         assert [r["id"] for r in mmr_search(self.query, self.memories, top_k=10)] == picked
 
+    @pytest.mark.parametrize("find", [search, mmr_search])
+    def test_identical_memories_keep_their_order(self, find):
+        # Scores for identical rows can differ in the last bits of a matrix
+        # product. The rows arrive newest first and must stay that way.
+        rng = np.random.default_rng(2)
+        for count in range(2, 40):
+            query, other = unit(*rng.standard_normal(384)), unit(*rng.standard_normal(384))
+            across = unit(*(other - (other @ query) * query))
+            text = unit(*(0.5 * query + 0.75**0.5 * across))  # similarity 0.5
+            memories = [make_memory(i, text) for i in range(count)]
+            found = find(query, memories, top_k=count, threshold=-1.0)
+            assert [r["id"] for r in found] == list(range(count))
+
+    def test_mmr_threshold_applies_before_picking(self):
+        close, far = unit(1, 0.1, 0), unit(0, 0, 1)
+        memories = [make_memory("far", far), make_memory("close", close)]
+        found = mmr_search(QUERY, memories, top_k=2, threshold=0.5)
+        assert [r["id"] for r in found] == ["close"]
+
     def test_embeddings_from_another_model_give_a_clear_error(self):
         memories = [make_memory("a", unit(1, 0, 0)), make_memory("b", unit(1, 0))]
         with pytest.raises(ValueError, match="different model"):
