@@ -4,7 +4,9 @@ All notable changes to AgentMemry are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - not yet released
+
+Databases written by 0.1.1 are upgraded in place the first time you open them.
 
 ### Changed
 
@@ -14,6 +16,8 @@ All notable changes to AgentMemry are listed here. The format follows
   row only for the results it returns. With 100,000 memories this took 0.40
   seconds instead of 1.07 on our test machine. Measure your own with
   `python benchmarks/latency.py`.
+- `update()` and `delete()` return `True` if the memory existed and `False` if
+  not. Before, they returned nothing.
 - Searching a database whose memories were embedded with a different model still
   raises `ValueError`, but the message now says so.
 
@@ -21,8 +25,7 @@ All notable changes to AgentMemry are listed here. The format follows
 
 - Continuous integration on GitHub Actions: ruff lint plus the test suite on
   Python 3.10 to 3.13.
-- `Memory.add()` accepts `tags`, `source`, `importance` and `created_at`.
-  Databases from 0.1.x gain the new columns when first opened. See
+- `Memory.add()` accepts `tags`, `source`, `importance` and `created_at`. See
   [docs/metadata.md](docs/metadata.md).
 - Filters for `search()`, `get_all()` and `get_context()`: `tags`,
   `match_all_tags`, `source`, `since`, `until` and `min_importance`.
@@ -51,7 +54,7 @@ All notable changes to AgentMemry are listed here. The format follows
 - `search(diverse=True)` respects `threshold`. Before, it could return memories
   that had little to do with the query.
 
-## [0.1.1] - 2026-09-23
+## [0.1.1] - 2026-05-25
 
 ### Changed
 
