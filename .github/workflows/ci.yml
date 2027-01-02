@@ -40,7 +40,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
-          key: hf-models-all-MiniLM-L6-v2
+          key: hf-models-all-MiniLM-L6-v2-onnx
       - name: Run tests
         run: pytest -v
 
@@ -64,12 +64,29 @@ jobs:
           "$RUNNER_TEMP/clean/bin/pip" install torch --index-url https://download.pytorch.org/whl/cpu
           "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl
           "$RUNNER_TEMP/clean/bin/pip" install --no-deps --target "$RUNNER_TEMP/old" agentmemry==0.1.1
+      - name: Install the wheel without PyTorch, as docs/onnx.md says
+        run: |
+          python -m venv "$RUNNER_TEMP/light"
+          "$RUNNER_TEMP/light/bin/pip" install numpy onnxruntime "tokenizers<1" huggingface_hub
+          "$RUNNER_TEMP/light/bin/pip" install --no-deps dist/*.whl
+          if "$RUNNER_TEMP/light/bin/python" -c "import torch"; then exit 1; fi
       - uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
-          key: hf-models-all-MiniLM-L6-v2
+          key: hf-models-all-MiniLM-L6-v2-onnx
       - name: Write a database with 0.1.1, then use and upgrade it with the wheel
         run: |
           cd "$RUNNER_TEMP"
           PYTHONPATH=old clean/bin/python "$GITHUB_WORKSPACE/tests/check_release.py" old .
+          mkdir with-onnx && cp old.db with-onnx/
           clean/bin/python "$GITHUB_WORKSPACE/tests/check_release.py" new .
+          light/bin/python "$GITHUB_WORKSPACE/tests/check_release.py" new with-onnx
+      - name: Compare the size and the time to a first embedding
+        run: |
+          cd "$RUNNER_TEMP"
+          for venv in clean light; do
+            du -sh $venv
+            for run in 1 2 3; do
+              time $venv/bin/python -c "from agentmemry.embeddings import embed; embed('hello')"
+            done
+          done
