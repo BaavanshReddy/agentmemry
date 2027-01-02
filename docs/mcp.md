@@ -33,6 +33,11 @@ run this once and try again:
 python -c "from agentmemry.embeddings import embed; embed('hello')"
 ```
 
+The first use after each start also waits a few seconds for the model to load.
+ONNX Runtime loads it in under a second: install `agentmemry[onnx]` as well and
+add `"env": {"AGENTMEMRY_RUNTIME": "onnx"}` next to `"args"`. See
+[onnx.md](onnx.md).
+
 Memories go in `~/.agentmemry/memory.db`. Use `--db PATH` for another file. Two
 clients pointed at the same file and `--agent-id` share their memories.
 If the folder does not exist yet, it is created so that only your user account

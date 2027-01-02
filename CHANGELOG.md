@@ -44,6 +44,9 @@ Databases written by 0.1.1 are upgraded in place the first time you open them.
   [docs/mcp.md](docs/mcp.md).
 - `agentmemry` command that saves project notes and keeps a section of
   `AGENTS.md` or `CLAUDE.md` current. See [docs/context.md](docs/context.md).
+- The default model can run on ONNX Runtime instead of PyTorch, through the
+  optional extra `agentmemry[onnx]`. Existing databases keep working. See
+  [docs/onnx.md](docs/onnx.md), also for an install without PyTorch.
 
 ### Fixed
 
