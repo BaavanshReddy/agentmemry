@@ -5,11 +5,14 @@ what real similarity scores look like. Downloads the model on first use.
 
 import sys
 from datetime import datetime
+from importlib.util import find_spec
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from agentmemry import Memory
+from agentmemry.embeddings import embed
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "examples"))
 
@@ -18,6 +21,57 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "examples"))
 def mem(tmp_path):
     with Memory(db_path=str(tmp_path / "memory.db")) as memory:
         yield memory
+
+
+@pytest.mark.skipif(not find_spec("onnxruntime"), reason="needs agentmemry[onnx]")
+class TestOnnxRuntime:
+    """The ONNX runtime must be able to take over a database written with PyTorch."""
+
+    TEXTS = [
+        "The project uses FastAPI and PostgreSQL",
+        "what backend stack are we using?",
+        "Standup is at 9:45, except on Fridays (10:15).",
+        "  Two lines,\n\tand odd   spacing  ",
+        "Café Müller opens at 8, 東京 closes at 9 \U0001f642",
+        "x",
+        "",
+        "The quarterly report covers revenue, hiring and infrastructure. " * 60,
+    ]
+
+    @pytest.fixture
+    def use(self, monkeypatch):
+        return lambda runtime: monkeypatch.setenv("AGENTMEMRY_RUNTIME", runtime)
+
+    def test_vectors_match(self, use):
+        # More texts than fit in one batch, so short ones also get padded to long ones.
+        texts = self.TEXTS + [f"Note {n} about topic {n % 7}" for n in range(60)]
+        use("sentence-transformers")
+        expected = embed(texts)
+        use("onnx")
+        together = embed(texts)
+        alone = np.stack([embed(text) for text in texts])
+        assert together.shape == expected.shape and together.dtype == np.float32
+        # A similarity score cannot move by more than this distance, and scores have 4 decimals.
+        for vectors in (together, alone):
+            assert np.linalg.norm(vectors - expected, axis=1).max() < 1e-5
+
+    def test_no_texts(self, use):
+        use("onnx")
+        assert len(embed([])) == 0
+
+    def test_search_results_stay_the_same(self, use, mem):
+        use("sentence-transformers")
+        for text in self.TEXTS[:5]:
+            mem.add(text)
+        query = "when do we meet in the morning?"
+        before = mem.search(query, threshold=-1.0)
+        use("onnx")
+        after = mem.search(query, threshold=-1.0)
+        assert len(after) == 5
+        assert [m["id"] for m in after] == [m["id"] for m in before]
+        assert [m["score"] for m in after] == pytest.approx([m["score"] for m in before], abs=2e-4)
+        mem.add("The office is closed on December 24")
+        assert mem.search("when is the office closed?")[0]["content"] == "The office is closed on December 24"
 
 
 class TestDeduplicateDefaults:
