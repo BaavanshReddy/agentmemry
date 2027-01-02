@@ -36,8 +36,13 @@ diary = [
 mcp = [
     "mcp>=2.0,<3",
 ]
+onnx = [
+    "onnxruntime>=1.19",
+    "tokenizers>=0.20,<1",
+    "huggingface_hub>=0.25",
+]
 dev = [
-    "agentmemry[diary,mcp]",
+    "agentmemry[diary,mcp,onnx]",
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "ruff>=0.6",
